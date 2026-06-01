@@ -1,0 +1,23 @@
+- generic [active] [ref=e1]:
+  - link "Skip to dashboard content" [ref=e2] [cursor=pointer]:
+    - /url: "#main-content"
+  - status [ref=e3]
+  - main [ref=e4]:
+    - generic "Linux Status Dashboard" [ref=e5]:
+      - generic [ref=e6]
+      - generic "Current dashboard status" [ref=e10]
+    - region "Status-first summary" [ref=e17]:
+      - generic [ref=e18]
+      - region "System summary cards" [ref=e23]
+    - region "Alerts & Notes" [ref=e40]:
+      - generic [ref=e41]
+      - generic [ref=e46]
+    - region "Control & preferences" [ref=e47]:
+      - generic [ref=e48]
+      - generic [ref=e53]
+    - region "Live monitoring" [ref=e81]:
+      - generic [ref=e82]
+      - generic [ref=e87]
+    - region "Deep dive, history & diagnostics" [ref=e184]:
+      - generic [ref=e185]
+      - generic [ref=e190]

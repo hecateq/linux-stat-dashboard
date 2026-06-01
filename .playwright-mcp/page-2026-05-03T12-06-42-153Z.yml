@@ -1,0 +1,207 @@
+- generic [ref=e1]:
+  - link "Skip to dashboard content" [ref=e2] [cursor=pointer]:
+    - /url: "#main-content"
+  - status [ref=e3]
+  - main [ref=e4]:
+    - generic "Linux Status Dashboard" [ref=e5]:
+      - generic [ref=e6]:
+        - generic [ref=e7]:
+          - paragraph [ref=e8]: Loopback-only command center
+          - generic [ref=e9]: Status-first, risk-aware, operator-friendly
+        - heading "Linux Status Dashboard" [level=1] [ref=e10]
+        - paragraph [ref=e11]: A calmer local operations cockpit for thermals, performance, network exposure, automation and safe fan control—now split into focused pages so you do not have to scan everything at once.
+        - navigation "Dashboard pages" [ref=e12]:
+          - button "Overview" [ref=e13] [cursor=pointer]
+          - button "Controls" [pressed] [ref=e14] [cursor=pointer]
+          - button "Monitoring" [ref=e15] [cursor=pointer]
+          - button "Deep dive" [ref=e16] [cursor=pointer]
+        - paragraph [ref=e17]: "Open one workspace at a time: overview for triage, controls for changes, monitoring for live load, deep dive for history and diagnostics."
+        - generic "Dashboard principles" [ref=e18]:
+          - generic [ref=e19]: Local only
+          - generic [ref=e20]: Action-guided layout
+          - generic [ref=e21]: Accessible contrast
+          - generic [ref=e22]: Progressive disclosure
+      - generic "Current dashboard status" [ref=e23]:
+        - generic [ref=e24]:
+          - text: Host
+          - strong [ref=e25]: berkay-cachyos
+        - generic [ref=e26]:
+          - text: Refresh
+          - strong [ref=e27]: 5s
+        - status [ref=e28]:
+          - text: Status
+          - strong [ref=e29]: excellent
+        - article "Scan the summary, trust the action cards, then drill into the panel they open." [ref=e30]:
+          - paragraph [ref=e31]: Operator guidance
+          - heading "Scan the summary, trust the action cards, then drill into the panel they open." [level=2] [ref=e32]
+          - paragraph [ref=e33]: Live telemetry stays visible. Dense diagnostics, audit trails, and lower-frequency context stay collapsed until they are worth your attention.
+    - region "Controls workspace" [ref=e493]:
+      - region "Fan control & persisted policy" [ref=e494]:
+        - generic [ref=e495]:
+          - generic [ref=e496]:
+            - paragraph [ref=e497]: Control lane
+            - heading "Fan control & persisted policy" [level=2] [ref=e498]
+          - paragraph [ref=e499]: Frequent write actions remain visible, while configuration breadth stays available without competing with live status on first load.
+        - generic [ref=e500]:
+          - article [ref=e501]:
+            - generic [ref=e502]:
+              - generic [ref=e503]:
+                - heading "GPU fan control" [level=2] [ref=e504]
+                - status [ref=e505]: "Fan 0: 45% • Fan 1: 45%"
+              - generic [ref=e506]:
+                - text: Mode
+                - strong [ref=e507]: curve
+            - generic [ref=e508]:
+              - generic [ref=e509]: "Profile: Curve"
+              - generic [ref=e510]: "Range: 35–90%"
+            - generic [ref=e511]:
+              - button "Curve" [ref=e512] [cursor=pointer]
+              - button "Silent" [ref=e513] [cursor=pointer]
+              - button "Balanced" [ref=e514] [cursor=pointer]
+              - button "Performance" [ref=e515] [cursor=pointer]
+              - button "Extreme" [ref=e516] [cursor=pointer]
+            - generic [ref=e517]:
+              - generic [ref=e518]: Manual fan speed
+              - strong [ref=e519]: 45%
+            - slider "Manual fan speed 45%" [ref=e520]: "45"
+            - paragraph [ref=e521]: Choose a named profile for quick switching, or drag the slider to create a custom manual speed. The backend write happens when you release the slider.
+          - article [ref=e522]:
+            - generic [ref=e523]:
+              - generic [ref=e524]:
+                - heading "Persistent settings" [level=2] [ref=e525]
+                - paragraph [ref=e526]: Saved in the local config file and reused by the backend on the next refresh.
+              - button "Hide settings" [expanded] [ref=e527] [cursor=pointer]
+            - generic [ref=e528]:
+              - button "Save settings" [ref=e530] [cursor=pointer]
+              - generic [ref=e531]:
+                - generic [ref=e532]:
+                  - generic [ref=e533]: Refresh (seconds)
+                  - spinbutton "Refresh (seconds)" [ref=e534]: "5"
+                - generic [ref=e535]:
+                  - generic [ref=e536]: GPU warning
+                  - spinbutton "GPU warning" [ref=e537]: "75"
+                - generic [ref=e538]:
+                  - generic [ref=e539]: GPU critical
+                  - spinbutton "GPU critical" [ref=e540]: "85"
+                - generic [ref=e541]:
+                  - generic [ref=e542]: CPU warning
+                  - spinbutton "CPU warning" [ref=e543]: "80"
+                - generic [ref=e544]:
+                  - generic [ref=e545]: Memory warning
+                  - spinbutton "Memory warning" [ref=e546]: "80"
+                - generic [ref=e547]:
+                  - generic [ref=e548]: Disk warning
+                  - spinbutton "Disk warning" [ref=e549]: "85"
+              - generic [ref=e550]:
+                - checkbox "Allow advanced manual fan range (25–100%)" [ref=e551]
+                - generic [ref=e552]: Allow advanced manual fan range (25–100%)
+              - generic [ref=e553]:
+                - heading "Automation & local rules" [level=3] [ref=e554]
+                - generic [ref=e555]:
+                  - checkbox "Enable fan-curve self-heal (curve mode only)" [checked] [ref=e556]
+                  - generic [ref=e557]: Enable fan-curve self-heal (curve mode only)
+                - generic [ref=e558]:
+                  - generic [ref=e559]: Self-heal cooldown (seconds)
+                  - spinbutton "Self-heal cooldown (seconds)" [ref=e560]: "900"
+              - generic [ref=e561]:
+                - heading "Dashboard layout" [level=3] [ref=e562]
+                - generic [ref=e563]:
+                  - generic [ref=e564] [cursor=pointer]:
+                    - radio "Normal (grid)" [ref=e565]
+                    - generic [ref=e566]: Normal (grid)
+                  - generic [ref=e567] [cursor=pointer]:
+                    - radio "Vertical (single column)" [checked] [active] [ref=e568]
+                    - generic [ref=e569]: Vertical (single column)
+                - paragraph [ref=e570]: Visible cards
+                - generic [ref=e571]:
+                  - generic [ref=e572]:
+                    - checkbox "Summary cards" [checked] [ref=e573]
+                    - generic [ref=e574]: Summary cards
+                  - generic [ref=e575]:
+                    - checkbox "Alerts & notes" [checked] [ref=e576]
+                    - generic [ref=e577]: Alerts & notes
+                  - generic [ref=e578]:
+                    - checkbox "CPU activity" [checked] [ref=e579]
+                    - generic [ref=e580]: CPU activity
+                  - generic [ref=e581]:
+                    - checkbox "Power & CPU Policy" [checked] [ref=e582]
+                    - generic [ref=e583]: Power & CPU Policy
+                  - generic [ref=e584]:
+                    - checkbox "Network I/O" [checked] [ref=e585]
+                    - generic [ref=e586]: Network I/O
+                  - generic [ref=e587]:
+                    - checkbox "Ping monitor" [checked] [ref=e588]
+                    - generic [ref=e589]: Ping monitor
+                  - generic [ref=e590]:
+                    - checkbox "Disk I/O" [checked] [ref=e591]
+                    - generic [ref=e592]: Disk I/O
+                  - generic [ref=e593]:
+                    - checkbox "Developer status" [checked] [ref=e594]
+                    - generic [ref=e595]: Developer status
+                  - generic [ref=e596]:
+                    - checkbox "Agent heartbeat" [checked] [ref=e597]
+                    - generic [ref=e598]: Agent heartbeat
+                  - generic [ref=e599]:
+                    - checkbox "Temperatures" [checked] [ref=e600]
+                    - generic [ref=e601]: Temperatures
+                  - generic [ref=e602]:
+                    - checkbox "Disks" [checked] [ref=e603]
+                    - generic [ref=e604]: Disks
+                  - generic [ref=e605]:
+                    - checkbox "Top processes" [checked] [ref=e606]
+                    - generic [ref=e607]: Top processes
+                  - generic [ref=e608]:
+                    - checkbox "Swap by process" [checked] [ref=e609]
+                    - generic [ref=e610]: Swap by process
+                  - generic [ref=e611]:
+                    - checkbox "Fans & GPU detail" [checked] [ref=e612]
+                    - generic [ref=e613]: Fans & GPU detail
+                  - generic [ref=e614]:
+                    - checkbox "History & trends" [checked] [ref=e615]
+                    - generic [ref=e616]: History & trends
+                  - generic [ref=e617]:
+                    - checkbox "Action audit log" [checked] [ref=e618]
+                    - generic [ref=e619]: Action audit log
+                  - generic [ref=e620]:
+                    - checkbox "Automation & local rules" [checked] [ref=e621]
+                    - generic [ref=e622]: Automation & local rules
+                  - generic [ref=e623]:
+                    - checkbox "Diagnostics & doctor" [checked] [ref=e624]
+                    - generic [ref=e625]: Diagnostics & doctor
+                  - generic [ref=e626]:
+                    - checkbox "Host Overview" [checked] [ref=e627]
+                    - generic [ref=e628]: Host Overview
+              - generic [ref=e629]:
+                - heading "Widget layout" [level=3] [ref=e630]
+                - generic [ref=e631]:
+                  - generic [ref=e632] [cursor=pointer]:
+                    - radio "Normal widget" [checked] [ref=e633]
+                    - generic [ref=e634]: Normal widget
+                  - generic [ref=e635] [cursor=pointer]:
+                    - radio "Vertical widget" [ref=e636]
+                    - generic [ref=e637]: Vertical widget
+                - paragraph [ref=e638]: Visible widget blocks
+                - generic [ref=e639]:
+                  - generic [ref=e640]:
+                    - checkbox "Summary" [checked] [ref=e641]
+                    - generic [ref=e642]: Summary
+                  - generic [ref=e643]:
+                    - checkbox "CPU tile" [checked] [ref=e644]
+                    - generic [ref=e645]: CPU tile
+                  - generic [ref=e646]:
+                    - checkbox "Memory tile" [checked] [ref=e647]
+                    - generic [ref=e648]: Memory tile
+                  - generic [ref=e649]:
+                    - checkbox "GPU tile" [ref=e650]
+                    - generic [ref=e651]: GPU tile
+                  - generic [ref=e652]:
+                    - checkbox "Disk tile" [ref=e653]
+                    - generic [ref=e654]: Disk tile
+                  - generic [ref=e655]:
+                    - checkbox "Fan control" [ref=e656]
+                    - generic [ref=e657]: Fan control
+                  - generic [ref=e658]:
+                    - checkbox "Status bar" [ref=e659]
+                    - generic [ref=e660]: Status bar
+              - status [ref=e661]: "Config path: /home/berkay/.config/linux-status-dashboard/config.json"
+              - paragraph [ref=e662]: "Developer watched ports are stored in `developer.watchedPorts` inside the local config file."

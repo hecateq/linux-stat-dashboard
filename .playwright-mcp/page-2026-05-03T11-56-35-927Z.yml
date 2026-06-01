@@ -1,0 +1,261 @@
+- generic [active] [ref=e1]:
+  - link "Skip to dashboard content" [ref=e2] [cursor=pointer]:
+    - /url: "#main-content"
+  - status [ref=e3]
+  - main [ref=e4]:
+    - generic "Linux Status Dashboard" [ref=e5]:
+      - generic [ref=e6]:
+        - generic [ref=e7]:
+          - paragraph [ref=e8]: Loopback-only command center
+          - generic [ref=e9]: Status-first, risk-aware, operator-friendly
+        - heading "Linux Status Dashboard" [level=1] [ref=e10]
+        - paragraph [ref=e11]: A calmer local operations cockpit for thermals, performance, network exposure, automation and safe fan control—now split into focused pages so you do not have to scan everything at once.
+        - navigation "Dashboard pages" [ref=e12]:
+          - button "Overview" [ref=e13] [cursor=pointer]
+          - button "Controls" [ref=e14] [cursor=pointer]
+          - button "Monitoring" [ref=e15] [cursor=pointer]
+          - button "Deep dive" [pressed] [ref=e16] [cursor=pointer]
+        - paragraph [ref=e17]: "Open one workspace at a time: overview for triage, controls for changes, monitoring for live load, deep dive for history and diagnostics."
+        - generic "Dashboard principles" [ref=e18]:
+          - generic [ref=e19]: Local only
+          - generic [ref=e20]: Action-guided layout
+          - generic [ref=e21]: Accessible contrast
+          - generic [ref=e22]: Progressive disclosure
+      - generic "Current dashboard status" [ref=e23]:
+        - generic [ref=e24]:
+          - text: Host
+          - strong [ref=e25]: berkay-cachyos
+        - generic [ref=e26]:
+          - text: Refresh
+          - strong [ref=e27]: 5s
+        - status [ref=e28]:
+          - text: Status
+          - strong [ref=e29]: excellent
+        - article "Scan the summary, trust the action cards, then drill into the panel they open." [ref=e30]:
+          - paragraph [ref=e31]: Operator guidance
+          - heading "Scan the summary, trust the action cards, then drill into the panel they open." [level=2] [ref=e32]
+          - paragraph [ref=e33]: Live telemetry stays visible. Dense diagnostics, audit trails, and lower-frequency context stay collapsed until they are worth your attention.
+    - region "Deep dive workspace" [ref=e288]:
+      - region "History, diagnostics & specialist views" [ref=e289]:
+        - generic [ref=e290]:
+          - generic [ref=e291]:
+            - paragraph [ref=e292]: Deep context
+            - heading "History, diagnostics & specialist views" [level=2] [ref=e293]
+          - paragraph [ref=e294]: Lower-frequency and specialist panels stay available, but start collapsed when they add density rather than immediate decision value.
+        - generic [ref=e295]:
+          - article [ref=e296]:
+            - generic [ref=e297]:
+              - heading "Swap by process" [level=2] [ref=e298]
+              - button "Show details" [ref=e299] [cursor=pointer]
+          - article [ref=e300]:
+            - heading "Fans & GPU detail" [level=2] [ref=e302]
+            - generic [ref=e303]:
+              - generic [ref=e304]:
+                - heading "Fans" [level=3] [ref=e305]
+                - table [ref=e307]:
+                  - rowgroup [ref=e308]:
+                    - row "Label Chip RPM" [ref=e309]:
+                      - columnheader "Label" [ref=e310]
+                      - columnheader "Chip" [ref=e311]
+                      - columnheader "RPM" [ref=e312]
+                  - rowgroup [ref=e313]:
+                    - row "fan1 nct6797-isa-0a20 2173 RPM" [ref=e768]:
+                      - cell "fan1" [ref=e769]
+                      - cell "nct6797-isa-0a20" [ref=e770]
+                      - cell "2173 RPM" [ref=e771]
+                    - row "fan3 nct6797-isa-0a20 1086 RPM" [ref=e772]:
+                      - cell "fan3" [ref=e773]
+                      - cell "nct6797-isa-0a20" [ref=e774]
+                      - cell "1086 RPM" [ref=e775]
+                    - row "fan4 nct6797-isa-0a20 1020 RPM" [ref=e776]:
+                      - cell "fan4" [ref=e777]
+                      - cell "nct6797-isa-0a20" [ref=e778]
+                      - cell "1020 RPM" [ref=e779]
+                    - row "fan5 nct6797-isa-0a20 828 RPM" [ref=e780]:
+                      - cell "fan5" [ref=e781]
+                      - cell "nct6797-isa-0a20" [ref=e782]
+                      - cell "828 RPM" [ref=e783]
+              - generic [ref=e330]:
+                - heading "GPUs" [level=3] [ref=e331]
+                - article [ref=e784]:
+                  - heading "NVIDIA GeForce RTX 3080 Ti" [level=3] [ref=e785]
+                  - paragraph [ref=e786]: 45°C • 13% utilization
+                  - paragraph [ref=e787]: 4335/12288 MiB VRAM used
+                  - progressbar "NVIDIA GeForce RTX 3080 Ti" [ref=e788]
+              - generic [ref=e339]:
+                - heading "GPU VRAM by process" [level=3] [ref=e340]
+                - table [ref=e342]:
+                  - rowgroup [ref=e343]:
+                    - row "GPU PID Process VRAM" [ref=e344]:
+                      - columnheader "GPU" [ref=e345]
+                      - columnheader "PID" [ref=e346]
+                      - columnheader "Process" [ref=e347]
+                      - columnheader "VRAM" [ref=e348]
+                  - rowgroup [ref=e349]:
+                    - row "NVIDIA GeForce RTX 3080 Ti 104819 /opt/vivaldi/vivaldi-bin --type=gpu-process --ozone-platform=wayland --render-node-override=/dev/dri/renderD128 --crashpad-handler-pid=104757 --enable-crash-reporter=?stable --change-stack-guard-on-fork=enable --gpu-preferences=UAAAAAAAAAAgAQAEAAAAAAAAAAAAAGAAAQAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAAYAAAAAAAAABgAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAgAAAAAAAAA --running-vivaldi --shared-files --field-trial-handle=3?i?13254197195014763026?9900738803130962677?262144 --disable-features=EyeDropper --variations-seed-version --pseudonymization-salt-handle=7?i?6298013991027785187?18323875898861338920?4 --trace-process-track-uuid=3190708988185955192 2003 MiB" [ref=e790]:
+                      - cell "NVIDIA GeForce RTX 3080 Ti" [ref=e791]
+                      - cell "104819" [ref=e792]
+                      - cell "/opt/vivaldi/vivaldi-bin --type=gpu-process --ozone-platform=wayland --render-node-override=/dev/dri/renderD128 --crashpad-handler-pid=104757 --enable-crash-reporter=?stable --change-stack-guard-on-fork=enable --gpu-preferences=UAAAAAAAAAAgAQAEAAAAAAAAAAAAAGAAAQAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAAYAAAAAAAAABgAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAgAAAAAAAAA --running-vivaldi --shared-files --field-trial-handle=3?i?13254197195014763026?9900738803130962677?262144 --disable-features=EyeDropper --variations-seed-version --pseudonymization-salt-handle=7?i?6298013991027785187?18323875898861338920?4 --trace-process-track-uuid=3190708988185955192" [ref=e793]
+                      - cell "2003 MiB" [ref=e794]
+                    - row "NVIDIA GeForce RTX 3080 Ti 207888 /proc/self/exe 500 MiB" [ref=e795]:
+                      - cell "NVIDIA GeForce RTX 3080 Ti" [ref=e796]
+                      - cell "207888" [ref=e797]
+                      - cell "/proc/self/exe" [ref=e798]
+                      - cell "500 MiB" [ref=e799]
+                    - row [ref=e800]:
+                      - cell "NVIDIA GeForce RTX 3080 Ti" [ref=e801]
+                      - cell "497444" [ref=e802]
+                      - cell [ref=e803]
+                      - cell "166 MiB" [ref=e804]
+          - article [ref=e365]:
+            - generic [ref=e366]:
+              - heading "History & Trends" [level=2] [ref=e367]
+              - generic [ref=e368]:
+                - generic [ref=e369]: Last 60 minutes • 14 samples
+                - button "Show history" [ref=e370] [cursor=pointer]
+          - article [ref=e371]:
+            - generic [ref=e372]:
+              - heading "Action audit log" [level=2] [ref=e373]
+              - button "Show log" [ref=e374] [cursor=pointer]
+          - article [ref=e375]:
+            - generic [ref=e376]:
+              - generic [ref=e377]:
+                - heading "Automation & Local Rules" [level=2] [ref=e378]
+                - paragraph [ref=e379]: Curve helper is running normally.
+              - button "Show rules" [ref=e380] [cursor=pointer]
+          - article [ref=e381]:
+            - generic [ref=e382]:
+              - generic [ref=e383]:
+                - heading "Diagnostics & Doctor" [level=2] [ref=e384]
+                - paragraph [ref=e385]: Snapshot at 03.05.2026 14:56:34
+              - generic [ref=e386]:
+                - generic [ref=e387]:
+                  - text: Health
+                  - strong [ref=e388]: ok
+                - button "Show diagnostics" [ref=e389] [cursor=pointer]
+          - article [ref=e390]:
+            - generic [ref=e391]:
+              - generic [ref=e392]:
+                - heading "Developer Status" [level=2] [ref=e393]
+                - paragraph [ref=e394]: 4/6 watched ports open • 4/7 services active
+              - button "Hide developer status" [expanded] [ref=e395] [cursor=pointer]
+            - generic [ref=e397]:
+              - generic [ref=e398]:
+                - heading "Watched ports" [level=3] [ref=e399]
+                - table [ref=e401]:
+                  - rowgroup [ref=e402]:
+                    - row "Label Target Status Detail" [ref=e403]:
+                      - columnheader "Label" [ref=e404]
+                      - columnheader "Target" [ref=e405]
+                      - columnheader "Status" [ref=e406]
+                      - columnheader "Detail" [ref=e407]
+                  - rowgroup [ref=e408]:
+                    - row "Dashboard 127.0.0.1:3580 Open Listening in 0.1 ms • 0.1 ms" [ref=e805]:
+                      - cell "Dashboard" [ref=e806]
+                      - cell "127.0.0.1:3580" [ref=e807]
+                      - cell "Open" [ref=e808]:
+                        - generic [ref=e809]: Open
+                      - cell "Listening in 0.1 ms • 0.1 ms" [ref=e810]
+                    - row "Local web dev 127.0.0.1:3000 Open Listening in 0.1 ms • 0.1 ms" [ref=e811]:
+                      - cell "Local web dev" [ref=e812]
+                      - cell "127.0.0.1:3000" [ref=e813]
+                      - cell "Open" [ref=e814]:
+                        - generic [ref=e815]: Open
+                      - cell "Listening in 0.1 ms • 0.1 ms" [ref=e816]
+                    - row "Ollama 127.0.0.1:11434 Closed Connection refused" [ref=e817]:
+                      - cell "Ollama" [ref=e818]
+                      - cell "127.0.0.1:11434" [ref=e819]
+                      - cell "Closed" [ref=e820]:
+                        - generic [ref=e821]: Closed
+                      - cell "Connection refused" [ref=e822]
+                    - row "PostgreSQL 127.0.0.1:5432 Open Listening in 0.1 ms • 0.1 ms" [ref=e823]:
+                      - cell "PostgreSQL" [ref=e824]
+                      - cell "127.0.0.1:5432" [ref=e825]
+                      - cell "Open" [ref=e826]:
+                        - generic [ref=e827]: Open
+                      - cell "Listening in 0.1 ms • 0.1 ms" [ref=e828]
+                    - row "Redis 127.0.0.1:6379 Open Listening in 0.1 ms • 0.1 ms" [ref=e829]:
+                      - cell "Redis" [ref=e830]
+                      - cell "127.0.0.1:6379" [ref=e831]
+                      - cell "Open" [ref=e832]:
+                        - generic [ref=e833]: Open
+                      - cell "Listening in 0.1 ms • 0.1 ms" [ref=e834]
+                    - row "MongoDB 127.0.0.1:27017 Closed Connection refused" [ref=e835]:
+                      - cell "MongoDB" [ref=e836]
+                      - cell "127.0.0.1:27017" [ref=e837]
+                      - cell "Closed" [ref=e838]:
+                        - generic [ref=e839]: Closed
+                      - cell "Connection refused" [ref=e840]
+              - generic [ref=e445]:
+                - heading "Local services" [level=3] [ref=e446]
+                - table [ref=e448]:
+                  - rowgroup [ref=e449]:
+                    - row "Service Status Scope Detail Actions" [ref=e450]:
+                      - columnheader "Service" [ref=e451]
+                      - columnheader "Status" [ref=e452]
+                      - columnheader "Scope" [ref=e453]
+                      - columnheader "Detail" [ref=e454]
+                      - columnheader "Actions" [ref=e455]
+                  - rowgroup [ref=e456]:
+                    - row "Linux Status Dashboard active user • linux-status-dashboard.service running -" [ref=e841]:
+                      - cell "Linux Status Dashboard" [ref=e842]
+                      - cell "active" [ref=e843]:
+                        - generic [ref=e844]: active
+                      - cell "user • linux-status-dashboard.service" [ref=e845]
+                      - cell "running" [ref=e846]
+                      - cell "-" [ref=e847]
+                    - row "NVIDIA Fan Curve active user • nvidia-fan-curve.service running Restart" [ref=e848]:
+                      - cell "NVIDIA Fan Curve" [ref=e849]
+                      - cell "active" [ref=e850]:
+                        - generic [ref=e851]: active
+                      - cell "user • nvidia-fan-curve.service" [ref=e852]
+                      - cell "running" [ref=e853]
+                      - cell "Restart" [ref=e854]:
+                        - button "Restart" [ref=e856] [cursor=pointer]
+                    - row "Docker active system • docker.service running -" [ref=e857]:
+                      - cell "Docker" [ref=e858]
+                      - cell "active" [ref=e859]:
+                        - generic [ref=e860]: active
+                      - cell "system • docker.service" [ref=e861]
+                      - cell "running" [ref=e862]
+                      - cell "-" [ref=e863]
+                    - row "PostgreSQL inactive system • postgresql@.service unknown • port responding -" [ref=e864]:
+                      - cell "PostgreSQL" [ref=e865]
+                      - cell "inactive" [ref=e866]:
+                        - generic [ref=e867]: inactive
+                      - cell "system • postgresql@.service" [ref=e868]
+                      - cell "unknown • port responding" [ref=e869]
+                      - cell "-" [ref=e870]
+                    - row "Redis listening port No matching systemd unit detected, but a watched local port is responding. -" [ref=e871]:
+                      - cell "Redis" [ref=e872]
+                      - cell "listening" [ref=e873]:
+                        - generic [ref=e874]: listening
+                      - cell "port" [ref=e875]
+                      - cell "No matching systemd unit detected, but a watched local port is responding." [ref=e876]
+                      - cell "-" [ref=e877]
+                    - row "MongoDB unknown - No systemd unit or watched local port was detected. -" [ref=e878]:
+                      - cell "MongoDB" [ref=e879]
+                      - cell "unknown" [ref=e880]:
+                        - generic [ref=e881]: unknown
+                      - cell "-" [ref=e882]
+                      - cell "No systemd unit or watched local port was detected." [ref=e883]
+                      - cell "-" [ref=e884]
+                    - row "Ollama unknown - No systemd unit or watched local port was detected. -" [ref=e885]:
+                      - cell "Ollama" [ref=e886]
+                      - cell "unknown" [ref=e887]:
+                        - generic [ref=e888]: unknown
+                      - cell "-" [ref=e889]
+                      - cell "No systemd unit or watched local port was detected." [ref=e890]
+                      - cell "-" [ref=e891]
+          - article [ref=e508]:
+            - generic [ref=e509]:
+              - generic [ref=e510]:
+                - heading "Host Overview & Network Exposure" [level=2] [ref=e511]
+                - paragraph [ref=e512]: berkay-cachyos • CachyOS • kernel 7.0.3-1-cachyos • 35 listeners • 14 local-only • 21 network-visible • 5 established
+              - button "Show details" [ref=e513] [cursor=pointer]
+          - article [ref=e514]:
+            - generic [ref=e515]:
+              - generic [ref=e516]:
+                - heading "Agent Heartbeat" [level=2] [ref=e517]
+                - paragraph [ref=e518]: No local heartbeats received yet.
+              - button "Show heartbeat" [ref=e519] [cursor=pointer]

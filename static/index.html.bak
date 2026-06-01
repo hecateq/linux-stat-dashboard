@@ -1,0 +1,882 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Linux Status Dashboard</title>
+    <link rel="stylesheet" href="/styles.css?v=phase5" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to dashboard content</a>
+    <div id="live-region" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+
+    <main class="page-shell" id="main-content" tabindex="-1">
+      <header class="hero" aria-labelledby="page-title">
+        <div class="hero-copy-block">
+          <div class="hero-kicker-row">
+            <p class="eyebrow">Loopback-only command center</p>
+            <span class="hero-inline-note">Status-first, risk-aware, operator-friendly</span>
+          </div>
+          <h1 id="page-title">Linux Status Dashboard</h1>
+          <p class="hero-copy">
+            A calmer local operations cockpit for thermals, performance, network exposure, automation and safe fan control—now split into focused pages so you do not have to scan everything at once.
+          </p>
+          <nav class="command-strip dashboard-page-nav" aria-label="Dashboard pages">
+            <button type="button" class="command-link page-link is-active" data-page-link data-page-target="overview" aria-pressed="true">Overview</button>
+            <button type="button" class="command-link page-link" data-page-link data-page-target="controls" aria-pressed="false">Controls</button>
+            <button type="button" class="command-link page-link" data-page-link data-page-target="monitoring" aria-pressed="false">Monitoring</button>
+            <button type="button" class="command-link page-link" data-page-link data-page-target="advanced" aria-pressed="false">Deep dive</button>
+          </nav>
+          <p class="page-nav-note">Open one workspace at a time: overview for triage, controls for changes, monitoring for live load, deep dive for history and diagnostics.</p>
+          <div class="hero-pill-row" aria-label="Dashboard principles">
+            <span class="hero-pill">Local only</span>
+            <span class="hero-pill">Action-guided layout</span>
+            <span class="hero-pill">Accessible contrast</span>
+            <span class="hero-pill">Progressive disclosure</span>
+          </div>
+        </div>
+        <div class="hero-meta" aria-label="Current dashboard status">
+          <div class="chip">
+            <span class="chip-label">Host</span>
+            <strong id="hostname">Loading...</strong>
+          </div>
+          <div class="chip">
+            <span class="chip-label">Refresh</span>
+            <strong id="refresh-rate">5s</strong>
+          </div>
+          <div class="chip success" role="status" aria-live="polite">
+            <span class="chip-label">Status</span>
+            <strong id="health-state">Online</strong>
+          </div>
+          <article class="hero-brief panel" aria-labelledby="hero-brief-heading">
+            <p class="section-label">Operator guidance</p>
+            <h2 id="hero-brief-heading">Scan the summary, trust the action cards, then drill into the panel they open.</h2>
+            <p class="panel-copy">
+              Live telemetry stays visible. Dense diagnostics, audit trails, and lower-frequency context stay collapsed until they are worth your attention.
+            </p>
+          </article>
+        </div>
+      </header>
+
+      <div class="page-views">
+        <section class="page-view is-active" data-page-view="overview" aria-label="Overview workspace">
+      <section class="dashboard-section summary-section" aria-labelledby="summary-heading">
+        <div class="section-heading">
+          <div>
+            <p class="section-eyebrow">Overview lane</p>
+            <h2 id="summary-heading">Critical health signals first</h2>
+          </div>
+          <p class="section-copy">The first scan gives you system stability, thermal pressure, memory headroom and exposure risk without opening a single detail panel.</p>
+        </div>
+
+        <section class="cards-grid" id="summary-cards" data-panel="summary" aria-label="System summary cards">
+          <article class="metric-card accent-health">
+            <span class="metric-label">System health</span>
+            <strong class="metric-value" id="health-score">-</strong>
+            <span class="metric-subtitle" id="health-score-detail">Assessing local telemetry…</span>
+          </article>
+          <article class="metric-card accent-cpu">
+            <span class="metric-label">Uptime &amp; load</span>
+            <strong class="metric-value" id="uptime">-</strong>
+            <span class="metric-subtitle" id="load-average">Load: -</span>
+          </article>
+          <article class="metric-card accent-cpu">
+            <span class="metric-label">Compute load</span>
+            <strong class="metric-value" id="cpu-usage-summary">-</strong>
+            <span class="metric-subtitle" id="cpu-frequency-summary">Frequency: -</span>
+          </article>
+          <article class="metric-card accent-ram">
+            <span class="metric-label">Memory pressure</span>
+            <strong class="metric-value" id="ram-usage">-</strong>
+            <span class="metric-subtitle" id="ram-available">Available: -</span>
+          </article>
+          <article class="metric-card accent-swap">
+            <span class="metric-label">Swap pressure</span>
+            <strong class="metric-value" id="swap-usage">-</strong>
+            <span class="metric-subtitle" id="swap-detail">-</span>
+          </article>
+          <article class="metric-card accent-gpu">
+            <span class="metric-label">Primary GPU</span>
+            <strong class="metric-value" id="gpu-temp">-</strong>
+            <span class="metric-subtitle" id="gpu-detail">-</span>
+          </article>
+          <article class="metric-card accent-net">
+            <span class="metric-label">Network flow</span>
+            <strong class="metric-value" id="network-usage-summary">-</strong>
+            <span class="metric-subtitle" id="network-detail">Waiting for sample...</span>
+          </article>
+          <article class="metric-card accent-health">
+            <span class="metric-label">Exposure posture</span>
+            <strong class="metric-value" id="host-overview-risk">-</strong>
+            <span class="metric-subtitle" id="host-overview-summary">Waiting for host snapshot...</span>
+          </article>
+        </section>
+      </section>
+
+      <section class="dashboard-section action-overview-section" aria-labelledby="action-overview-heading">
+        <div class="section-heading">
+          <div>
+            <p class="section-eyebrow">Recommended next move</p>
+            <h2 id="action-overview-heading">Action-oriented triage</h2>
+          </div>
+          <p class="section-copy">Each card translates live telemetry into the next panel worth opening so you spend less time scanning and more time responding.</p>
+        </div>
+
+        <div class="action-grid" id="action-overview-cards" aria-label="Action-oriented overview cards">
+          <article class="panel action-card action-card-priority">
+            <p class="action-card-label">Priority now</p>
+            <h3 class="action-card-title" id="action-priority-title">Assessing current attention point…</h3>
+            <p class="action-card-copy" id="action-priority-copy">Waiting for the first metrics sample.</p>
+            <button type="button" class="secondary-button action-card-button" id="action-priority-button">Open alerts</button>
+          </article>
+
+          <article class="panel action-card action-card-thermal">
+            <p class="action-card-label">Thermals &amp; fan</p>
+            <h3 class="action-card-title" id="action-thermal-title">Checking thermal and fan state…</h3>
+            <p class="action-card-copy" id="action-thermal-copy">This card will highlight temperature pressure, mode, and fan write readiness.</p>
+            <button type="button" class="secondary-button action-card-button" id="action-thermal-button">Open fan detail</button>
+          </article>
+
+          <article class="panel action-card action-card-storage">
+            <p class="action-card-label">Storage focus</p>
+            <h3 class="action-card-title" id="action-storage-title">Reviewing disk pressure…</h3>
+            <p class="action-card-copy" id="action-storage-copy">Mount usage and disk activity will be summarized here.</p>
+            <button type="button" class="secondary-button action-card-button" id="action-storage-button">Open disks</button>
+          </article>
+
+          <article class="panel action-card action-card-developer">
+            <p class="action-card-label">Developer runtime</p>
+            <h3 class="action-card-title" id="action-developer-title">Checking local services…</h3>
+            <p class="action-card-copy" id="action-developer-copy">Watched ports and developer-facing services will be summarized here.</p>
+            <button type="button" class="secondary-button action-card-button" id="action-developer-button">Open developer status</button>
+          </article>
+
+          <article class="panel action-card action-card-network">
+            <p class="action-card-label">Host &amp; network exposure</p>
+            <h3 class="action-card-title" id="action-network-title">Checking exposure overview…</h3>
+            <p class="action-card-copy" id="action-network-copy">Listener visibility and host-level context will appear here.</p>
+            <button type="button" class="secondary-button action-card-button" id="action-network-button">Open host overview</button>
+          </article>
+        </div>
+      </section>
+
+      <section class="panel status-panel" data-panel="alerts" aria-labelledby="alerts-heading">
+        <div class="panel-header">
+          <div>
+            <h2 id="alerts-heading">Alerts &amp; operational notes</h2>
+            <p class="panel-copy">Risk, recovery notes and collection health stay near the top so incident context does not disappear behind detailed telemetry.</p>
+          </div>
+          <span id="last-updated" role="status" aria-live="polite">Waiting for first update...</span>
+        </div>
+        <div class="alerts-layout">
+          <ul id="alerts" class="status-list"></ul>
+          <ul id="notes" class="status-list muted"></ul>
+        </div>
+      </section>
+
+        </section>
+
+        <section class="page-view" data-page-view="controls" aria-label="Controls workspace" hidden>
+      <section class="dashboard-section controls-section" aria-labelledby="controls-heading">
+        <div class="section-heading">
+          <div>
+            <p class="section-eyebrow">Control lane</p>
+            <h2 id="controls-heading">Fan control &amp; persisted policy</h2>
+          </div>
+          <p class="section-copy">Frequent write actions remain visible, while configuration breadth stays available without competing with live status on first load.</p>
+        </div>
+
+        <section class="controls-grid">
+          <article class="panel fan-control-panel">
+            <div class="panel-header align-start">
+              <div>
+                <h2>GPU fan control</h2>
+                <p class="panel-copy" id="fan-status" role="status" aria-live="polite">Loading fan state…</p>
+              </div>
+              <div class="chip">
+                <span class="chip-label">Mode</span>
+                <strong id="fan-mode">-</strong>
+              </div>
+            </div>
+
+            <div class="fan-meta-row">
+              <span class="small-chip" id="fan-profile">Profile: -</span>
+              <span class="small-chip" id="fan-speed-range">Range: -</span>
+            </div>
+
+            <div class="button-row">
+              <button type="button" class="secondary-button" id="fan-curve-btn" data-fan-action="curve">Curve</button>
+              <button type="button" class="secondary-button" data-fan-action="profile" data-fan-profile="silent">Silent</button>
+              <button type="button" class="secondary-button" data-fan-action="profile" data-fan-profile="balanced">Balanced</button>
+              <button type="button" class="secondary-button" data-fan-action="profile" data-fan-profile="performance">Performance</button>
+              <button type="button" class="secondary-button" data-fan-action="profile" data-fan-profile="extreme">Extreme</button>
+            </div>
+
+            <label class="range-control" for="fan-speed-slider">
+              <span>Manual fan speed</span>
+              <strong id="fan-speed-value">60%</strong>
+            </label>
+            <input id="fan-speed-slider" type="range" min="35" max="90" step="1" value="60" />
+            <p class="helper-text">Choose a named profile for quick switching, or drag the slider to create a custom manual speed. The backend write happens when you release the slider.</p>
+            <div class="fan-guidance" id="fan-guidance" hidden></div>
+          </article>
+
+          <article class="panel settings-panel collapsible-panel" data-collapsible="settings" data-default-collapsed="true">
+            <div class="panel-header align-start">
+              <div>
+                <h2>Persistent settings</h2>
+                <p class="panel-copy">Saved in the local config file and reused by the backend on the next refresh.</p>
+              </div>
+              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="settings-content">Show settings</button>
+            </div>
+
+            <div class="collapsible-content" id="settings-content">
+              <div class="form-actions">
+                <button type="button" class="primary-button" id="save-settings-btn">Save settings</button>
+              </div>
+
+              <div class="settings-grid">
+                <label for="refresh-seconds">
+                  <span>Refresh (seconds)</span>
+                  <input id="refresh-seconds" type="number" min="1" max="30" step="1" />
+                </label>
+                <label for="gpu-temp-warning">
+                  <span>GPU warning</span>
+                  <input id="gpu-temp-warning" type="number" min="40" max="100" step="1" />
+                </label>
+                <label for="gpu-temp-critical">
+                  <span>GPU critical</span>
+                  <input id="gpu-temp-critical" type="number" min="40" max="100" step="1" />
+                </label>
+                <label for="cpu-temp-warning">
+                  <span>CPU warning</span>
+                  <input id="cpu-temp-warning" type="number" min="40" max="100" step="1" />
+                </label>
+                <label for="memory-warning">
+                  <span>Memory warning</span>
+                  <input id="memory-warning" type="number" min="40" max="100" step="1" />
+                </label>
+                <label for="disk-warning">
+                  <span>Disk warning</span>
+                  <input id="disk-warning" type="number" min="40" max="100" step="1" />
+                </label>
+              </div>
+
+              <label class="toggle-row" for="advanced-fan-range">
+                <input id="advanced-fan-range" type="checkbox" />
+                <span>Allow advanced manual fan range (25–100%)</span>
+              </label>
+
+              <div class="widget-settings-section">
+                <h3>Automation &amp; local rules</h3>
+                <label class="toggle-row" for="automation-fan-curve-self-heal">
+                  <input id="automation-fan-curve-self-heal" type="checkbox" />
+                  <span>Enable fan-curve self-heal (curve mode only)</span>
+                </label>
+                <label for="automation-cooldown-seconds" style="margin-top:0.75rem; display:grid; gap:0.45rem;">
+                  <span>Self-heal cooldown (seconds)</span>
+                  <input id="automation-cooldown-seconds" type="number" min="60" max="86400" step="30" />
+                </label>
+              </div>
+
+              <div class="widget-settings-section">
+                <h3>Dashboard layout</h3>
+                <div class="widget-layout-selector">
+                  <label class="radio-label" for="dashboard-layout-normal">
+                    <input id="dashboard-layout-normal" type="radio" name="dashboard-layout" value="normal" checked />
+                    <span>Normal (grid)</span>
+                  </label>
+                  <label class="radio-label" for="dashboard-layout-vertical">
+                    <input id="dashboard-layout-vertical" type="radio" name="dashboard-layout" value="vertical" />
+                    <span>Vertical (single column)</span>
+                  </label>
+                </div>
+                <p class="section-label" style="margin-top:0.75rem">Visible cards</p>
+                <div class="card-toggles" id="dashboard-card-toggles">
+                  <label class="toggle-row" for="dashboard-card-summary"><input id="dashboard-card-summary" type="checkbox" data-card="summary" checked /><span>Summary cards</span></label>
+                  <label class="toggle-row" for="dashboard-card-alerts"><input id="dashboard-card-alerts" type="checkbox" data-card="alerts" checked /><span>Alerts &amp; notes</span></label>
+                  <label class="toggle-row" for="dashboard-card-cpu"><input id="dashboard-card-cpu" type="checkbox" data-card="cpu" checked /><span>CPU activity</span></label>
+                  <label class="toggle-row" for="dashboard-card-power"><input id="dashboard-card-power" type="checkbox" data-card="power" checked /><span>Power &amp; CPU Policy</span></label>
+                  <label class="toggle-row" for="dashboard-card-network"><input id="dashboard-card-network" type="checkbox" data-card="network" checked /><span>Network I/O</span></label>
+                  <label class="toggle-row" for="dashboard-card-ping"><input id="dashboard-card-ping" type="checkbox" data-card="ping" checked /><span>Ping monitor</span></label>
+                  <label class="toggle-row" for="dashboard-card-disk-io"><input id="dashboard-card-disk-io" type="checkbox" data-card="disk_io" checked /><span>Disk I/O</span></label>
+                  <label class="toggle-row" for="dashboard-card-developer"><input id="dashboard-card-developer" type="checkbox" data-card="developer" checked /><span>Developer status</span></label>
+                  <label class="toggle-row" for="dashboard-card-heartbeat"><input id="dashboard-card-heartbeat" type="checkbox" data-card="heartbeat" checked /><span>Agent heartbeat</span></label>
+                  <label class="toggle-row" for="dashboard-card-temperatures"><input id="dashboard-card-temperatures" type="checkbox" data-card="temperatures" checked /><span>Temperatures</span></label>
+                  <label class="toggle-row" for="dashboard-card-disks"><input id="dashboard-card-disks" type="checkbox" data-card="disks" checked /><span>Disks</span></label>
+                  <label class="toggle-row" for="dashboard-card-top-processes"><input id="dashboard-card-top-processes" type="checkbox" data-card="top_processes" checked /><span>Top processes</span></label>
+                  <label class="toggle-row" for="dashboard-card-swap-process"><input id="dashboard-card-swap-process" type="checkbox" data-card="swap_process" checked /><span>Swap by process</span></label>
+                  <label class="toggle-row" for="dashboard-card-fans-gpu"><input id="dashboard-card-fans-gpu" type="checkbox" data-card="fans_gpu" checked /><span>Fans &amp; GPU detail</span></label>
+                  <label class="toggle-row" for="dashboard-card-history"><input id="dashboard-card-history" type="checkbox" data-card="history" checked /><span>History &amp; trends</span></label>
+                  <label class="toggle-row" for="dashboard-card-audit-log"><input id="dashboard-card-audit-log" type="checkbox" data-card="audit_log" checked /><span>Action audit log</span></label>
+                  <label class="toggle-row" for="dashboard-card-automation"><input id="dashboard-card-automation" type="checkbox" data-card="automation" checked /><span>Automation &amp; local rules</span></label>
+                  <label class="toggle-row" for="dashboard-card-diagnostics"><input id="dashboard-card-diagnostics" type="checkbox" data-card="diagnostics" checked /><span>Diagnostics &amp; doctor</span></label>
+                  <label class="toggle-row" for="dashboard-card-host-overview"><input id="dashboard-card-host-overview" type="checkbox" data-card="host_overview" checked /><span>Host Overview</span></label>
+                </div>
+              </div>
+
+              <div class="widget-settings-section">
+                <h3>Widget layout</h3>
+                <div class="widget-layout-selector">
+                  <label class="radio-label" for="widget-layout-normal">
+                    <input id="widget-layout-normal" type="radio" name="widget-layout" value="normal" checked />
+                    <span>Normal widget</span>
+                  </label>
+                  <label class="radio-label" for="widget-layout-vertical">
+                    <input id="widget-layout-vertical" type="radio" name="widget-layout" value="vertical" />
+                    <span>Vertical widget</span>
+                  </label>
+                </div>
+                <p class="section-label" style="margin-top:0.75rem">Visible widget blocks</p>
+                <div class="card-toggles" id="widget-card-toggles">
+                  <label class="toggle-row" for="widget-card-summary"><input id="widget-card-summary" type="checkbox" data-card="summary" checked /><span>Summary</span></label>
+                  <label class="toggle-row" for="widget-card-cpu"><input id="widget-card-cpu" type="checkbox" data-card="cpu" checked /><span>CPU tile</span></label>
+                  <label class="toggle-row" for="widget-card-memory"><input id="widget-card-memory" type="checkbox" data-card="memory" checked /><span>Memory tile</span></label>
+                  <label class="toggle-row" for="widget-card-gpu"><input id="widget-card-gpu" type="checkbox" data-card="gpu" checked /><span>GPU tile</span></label>
+                  <label class="toggle-row" for="widget-card-disk"><input id="widget-card-disk" type="checkbox" data-card="disk" checked /><span>Disk tile</span></label>
+                  <label class="toggle-row" for="widget-card-fan-control"><input id="widget-card-fan-control" type="checkbox" data-card="fan_control" checked /><span>Fan control</span></label>
+                  <label class="toggle-row" for="widget-card-status"><input id="widget-card-status" type="checkbox" data-card="status" checked /><span>Status bar</span></label>
+                </div>
+              </div>
+
+              <p class="helper-text" id="settings-save-status" role="status" aria-live="polite">Config path: waiting for backend…</p>
+              <p class="helper-text">Developer watched ports are stored in `developer.watchedPorts` inside the local config file.</p>
+            </div>
+          </article>
+        </section>
+      </section>
+
+        </section>
+
+        <section class="page-view" data-page-view="monitoring" aria-label="Monitoring workspace" hidden>
+      <section class="dashboard-section" aria-labelledby="monitoring-heading">
+        <div class="section-heading">
+          <div>
+            <p class="section-eyebrow">Live telemetry</p>
+            <h2 id="monitoring-heading">Operational monitoring grid</h2>
+          </div>
+          <p class="section-copy">High-frequency metrics stay open by default, grouped into a cleaner grid so CPU, power, disks, processes and network can be scanned without visual fatigue.</p>
+        </div>
+
+        <section class="dashboard-grid dashboard-grid-monitoring">
+          <article class="panel" data-panel="cpu">
+            <div class="panel-header">
+              <h2>CPU activity</h2>
+            </div>
+            <div class="stack-block">
+              <div>
+                <p class="section-label">Total usage</p>
+                <div class="progress-track large" id="cpu-total-progress-track" role="progressbar" aria-label="Total CPU activity" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                  <div class="progress-fill" id="cpu-total-progress" aria-hidden="true"></div>
+                </div>
+                <p class="resource-meta" id="cpu-total-text">Waiting for sample…</p>
+              </div>
+              <div>
+                <p class="section-label">Per-core</p>
+                <div class="core-grid" id="cpu-core-grid"></div>
+              </div>
+              <div>
+                <div class="panel-header compact-header">
+                  <div>
+                    <p class="section-label">Thermal detail</p>
+                    <p class="resource-meta" id="cpu-thermal-summary">Waiting for sensor data…</p>
+                  </div>
+                  <span class="small-chip" id="cpu-package-temp">Package: -</span>
+                </div>
+                <div class="core-grid thermal-grid" id="cpu-thermal-core-grid"></div>
+              </div>
+            </div>
+          </article>
+
+          <article class="panel" data-panel="power">
+            <div class="panel-header">
+              <h2>Power &amp; CPU Policy</h2>
+            </div>
+            <div class="split-column">
+              <div>
+                <h3>Power sources</h3>
+                <div class="diag-meta" id="power-summary-meta"></div>
+                <div class="table-wrapper compact">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th scope="col">Source</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Capacity</th>
+                        <th scope="col">Power</th>
+                      </tr>
+                    </thead>
+                    <tbody id="power-source-rows"></tbody>
+                  </table>
+                </div>
+              </div>
+              <div>
+                <h3>CPU policy</h3>
+                <div class="diag-meta" id="cpu-policy-meta"></div>
+              </div>
+            </div>
+          </article>
+
+          <article class="panel" data-panel="network">
+            <div class="panel-header">
+              <h2>Network I/O</h2>
+            </div>
+            <div class="table-wrapper">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Interface</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">Download</th>
+                    <th scope="col">Upload</th>
+                  </tr>
+                </thead>
+                <tbody id="network-rows"></tbody>
+              </table>
+            </div>
+          </article>
+
+          <article class="panel" data-panel="ping">
+            <div class="panel-header">
+              <div>
+                <h2>Ping Monitor</h2>
+                <p class="panel-copy" id="ping-summary">Waiting for cached probes…</p>
+              </div>
+              <span class="small-chip" id="ping-cache-meta">Cache: -</span>
+            </div>
+            <div class="table-wrapper compact">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Label</th>
+                    <th scope="col">Host</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Detail</th>
+                  </tr>
+                </thead>
+                <tbody id="ping-rows"></tbody>
+              </table>
+            </div>
+          </article>
+
+          <article class="panel" data-panel="disk_io">
+            <div class="panel-header">
+              <h2>Disk I/O</h2>
+            </div>
+            <div class="table-wrapper">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Disk</th>
+                    <th scope="col">Model</th>
+                    <th scope="col">Read</th>
+                    <th scope="col">Write</th>
+                    <th scope="col">Busy</th>
+                  </tr>
+                </thead>
+                <tbody id="disk-io-rows"></tbody>
+              </table>
+            </div>
+          </article>
+
+          <article class="panel" data-panel="temperatures">
+            <div class="panel-header">
+              <h2>Temperatures</h2>
+            </div>
+            <div class="table-wrapper">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Category</th>
+                    <th scope="col">Label</th>
+                    <th scope="col">Chip</th>
+                    <th scope="col">Value</th>
+                  </tr>
+                </thead>
+                <tbody id="temperature-rows"></tbody>
+              </table>
+            </div>
+          </article>
+
+          <article class="panel" data-panel="disks">
+            <div class="panel-header">
+              <h2>Disks</h2>
+            </div>
+            <div id="disk-cards" class="disk-grid"></div>
+          </article>
+
+          <article class="panel" data-panel="top_processes">
+            <div class="panel-header">
+              <h2>Top processes</h2>
+            </div>
+            <div class="table-wrapper">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">PID</th>
+                    <th scope="col">Command</th>
+                    <th scope="col">CPU</th>
+                    <th scope="col">RAM</th>
+                    <th scope="col">Swap</th>
+                    <th scope="col">VRAM</th>
+                    <th scope="col">RAM %</th>
+                    <th scope="col">Inspect</th>
+                  </tr>
+                </thead>
+                <tbody id="process-rows"></tbody>
+              </table>
+            </div>
+            <div class="process-detail-panel">
+              <div class="panel-header compact-header align-start">
+                <div>
+                  <h3>Process inspection &amp; safe intervention</h3>
+                  <p class="panel-copy" id="process-detail-status" role="status" aria-live="polite">Select a PID from the table to inspect ownership, command line and safe-action eligibility.</p>
+                </div>
+                <button type="button" class="secondary-button" id="process-safe-action-btn" disabled>Lower priority (+5 nice)</button>
+              </div>
+              <p class="helper-text">Local-only safe action. The dashboard can only lower priority by increasing nice, and only for allowed user-owned processes. Protected or system processes stay blocked.</p>
+              <div class="diag-meta" id="process-detail-meta"></div>
+              <div class="process-detail-blocks">
+                <div>
+                  <p class="section-label">Command line</p>
+                  <pre class="detail-pre" id="process-detail-command" tabindex="0" aria-label="Selected process command line">No process selected.</pre>
+                </div>
+                <div>
+                  <p class="section-label">Paths</p>
+                  <pre class="detail-pre" id="process-detail-paths" tabindex="0" aria-label="Selected process paths">No process selected.</pre>
+                </div>
+              </div>
+            </div>
+          </article>
+        </section>
+      </section>
+
+        </section>
+
+        <section class="page-view" data-page-view="advanced" aria-label="Deep dive workspace" hidden>
+      <section class="dashboard-section advanced-section" aria-labelledby="advanced-heading">
+        <div class="section-heading">
+          <div>
+            <p class="section-eyebrow">Deep context</p>
+            <h2 id="advanced-heading">History, diagnostics &amp; specialist views</h2>
+          </div>
+          <p class="section-copy">Lower-frequency and specialist panels stay available, but start collapsed when they add density rather than immediate decision value.</p>
+        </div>
+
+        <section class="dashboard-grid dashboard-grid-advanced">
+          <article class="panel collapsible-panel" data-panel="swap_process" data-collapsible="swap_process" data-default-collapsed="true">
+            <div class="panel-header">
+              <h2>Swap by process</h2>
+              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="swap-process-content">Show details</button>
+            </div>
+            <div class="collapsible-content" id="swap-process-content">
+              <div class="table-wrapper compact">
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">PID</th>
+                      <th scope="col">Command</th>
+                      <th scope="col">Swap</th>
+                      <th scope="col">RAM</th>
+                    </tr>
+                  </thead>
+                  <tbody id="swap-process-rows"></tbody>
+                </table>
+              </div>
+            </div>
+          </article>
+
+          <article class="panel" data-panel="fans_gpu">
+            <div class="panel-header">
+              <h2>Fans &amp; GPU detail</h2>
+            </div>
+            <div class="split-column">
+              <div>
+                <h3>Fans</h3>
+                <div class="table-wrapper compact">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th scope="col">Label</th>
+                        <th scope="col">Chip</th>
+                        <th scope="col">RPM</th>
+                      </tr>
+                    </thead>
+                    <tbody id="fan-rows"></tbody>
+                  </table>
+                </div>
+              </div>
+              <div>
+                <h3>GPUs</h3>
+                <div id="gpu-cards" class="gpu-grid"></div>
+              </div>
+              <div>
+                <h3>GPU VRAM by process</h3>
+                <div class="table-wrapper compact">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th scope="col">GPU</th>
+                        <th scope="col">PID</th>
+                        <th scope="col">Process</th>
+                        <th scope="col">VRAM</th>
+                      </tr>
+                    </thead>
+                    <tbody id="gpu-process-rows"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <article class="panel audit-panel collapsible-panel" data-panel="history" data-collapsible="history" data-default-collapsed="true">
+            <div class="panel-header">
+              <h2>History &amp; Trends</h2>
+              <div class="panel-actions">
+                <span id="history-status">Waiting for history...</span>
+                <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="history-content">Show history</button>
+              </div>
+            </div>
+            <div class="collapsible-content" id="history-content">
+              <div id="history-cards" class="history-grid"></div>
+              <div class="history-events">
+                <h3>Recent fan events</h3>
+                <ul id="fan-history-events" class="audit-list compact-list"></ul>
+              </div>
+            </div>
+          </article>
+
+          <article class="panel audit-panel collapsible-panel" data-panel="audit_log" data-collapsible="audit_log" data-default-collapsed="true">
+            <div class="panel-header">
+              <h2>Action audit log</h2>
+              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="audit-log-content">Show log</button>
+            </div>
+            <div class="collapsible-content" id="audit-log-content">
+              <ul id="audit-log" class="audit-list"></ul>
+            </div>
+          </article>
+
+          <article class="panel collapsible-panel" data-panel="automation" data-collapsible="automation" data-default-collapsed="true">
+            <div class="panel-header">
+              <div>
+                <h2>Automation &amp; Local Rules</h2>
+                <p class="panel-copy" id="automation-summary">Loading automation status…</p>
+              </div>
+              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="automation-content">Show rules</button>
+            </div>
+            <div class="collapsible-content" id="automation-content">
+              <div class="diag-meta" id="automation-rule-meta"></div>
+            </div>
+          </article>
+
+          <article class="panel collapsible-panel" data-panel="diagnostics" data-collapsible="diagnostics" data-default-collapsed="true">
+            <div class="panel-header">
+              <div>
+                <h2>Diagnostics &amp; Doctor</h2>
+                <p class="panel-copy" id="diagnostics-timestamp">Loading diagnostics…</p>
+              </div>
+              <div class="panel-actions">
+                <div class="chip">
+                  <span class="chip-label">Health</span>
+                  <strong id="diagnostics-health">-</strong>
+                </div>
+                <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="diagnostics-content">Show diagnostics</button>
+              </div>
+            </div>
+
+            <div class="collapsible-content" id="diagnostics-content">
+              <div class="split-column diagnostics-grid">
+                <div>
+                  <h3>Endpoint &amp; Network</h3>
+                  <div class="diag-meta" id="diagnostics-health-meta"></div>
+                </div>
+                <div>
+                  <h3>Command Availability</h3>
+                  <div class="table-wrapper compact">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th scope="col">Command</th>
+                          <th scope="col">Status</th>
+                          <th scope="col">Path</th>
+                        </tr>
+                      </thead>
+                      <tbody id="diagnostics-command-rows"></tbody>
+                    </table>
+                  </div>
+                </div>
+                <div>
+                  <h3>Config State</h3>
+                  <div class="diag-meta" id="diagnostics-config-meta"></div>
+                </div>
+                <div>
+                  <h3>Fan Control State</h3>
+                  <div class="diag-meta" id="diagnostics-fan-meta"></div>
+                </div>
+              </div>
+
+              <div class="diagnostics-section">
+                <h3>Recent Runtime Alerts</h3>
+                <ul id="diagnostics-runtime-alerts" class="audit-list compact-list"></ul>
+              </div>
+
+              <div class="diagnostics-section">
+                <h3>Recent Alert History</h3>
+                <ul id="diagnostics-alert-history" class="audit-list compact-list"></ul>
+              </div>
+
+              <div class="diagnostics-section">
+                <h3>Recent Audit Entries</h3>
+                <ul id="diagnostics-audit-entries" class="audit-list compact-list"></ul>
+              </div>
+
+              <div class="diagnostics-section">
+                <h3>Service Log Excerpts</h3>
+                <div id="diagnostics-service-logs"></div>
+              </div>
+            </div>
+          </article>
+
+          <article class="panel collapsible-panel" data-panel="developer" data-collapsible="developer" data-default-collapsed="true">
+            <div class="panel-header">
+              <div>
+                <h2>Developer Status</h2>
+                <p class="panel-copy" id="developer-status-summary">Watching local services and ports…</p>
+              </div>
+              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="developer-content">Show developer status</button>
+            </div>
+            <div class="collapsible-content" id="developer-content">
+              <div class="split-column developer-grid">
+                <div>
+                  <h3>Watched ports</h3>
+                  <div class="table-wrapper compact">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th scope="col">Label</th>
+                          <th scope="col">Target</th>
+                          <th scope="col">Status</th>
+                          <th scope="col">Detail</th>
+                        </tr>
+                      </thead>
+                      <tbody id="developer-port-rows"></tbody>
+                    </table>
+                  </div>
+                </div>
+                <div>
+                  <h3>Local services</h3>
+                  <div class="table-wrapper compact">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th scope="col">Service</th>
+                          <th scope="col">Status</th>
+                          <th scope="col">Scope</th>
+                          <th scope="col">Detail</th>
+                          <th scope="col">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody id="developer-service-rows"></tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <article class="panel collapsible-panel" data-panel="host_overview" data-collapsible="host_overview" data-default-collapsed="true">
+            <div class="panel-header">
+              <div>
+                <h2>Host Overview &amp; Network Exposure</h2>
+                <p class="panel-copy" id="host-overview-status">Loading host overview…</p>
+              </div>
+              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="host-overview-content">Show details</button>
+            </div>
+            <div class="collapsible-content" id="host-overview-content">
+              <div class="split-column diagnostics-grid">
+                <div>
+                  <h3>Identity</h3>
+                  <div class="diag-meta" id="host-identity-meta"></div>
+                </div>
+                <div>
+                  <h3>Firewall</h3>
+                  <div class="diag-meta" id="host-firewall-meta"></div>
+                </div>
+              </div>
+
+              <div class="split-column developer-grid">
+                <div>
+                  <h3>Listening sockets</h3>
+                  <div class="table-wrapper compact">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th scope="col">Proto</th>
+                          <th scope="col">Bind</th>
+                          <th scope="col">Exposure</th>
+                          <th scope="col">Process</th>
+                        </tr>
+                      </thead>
+                      <tbody id="host-listener-rows"></tbody>
+                    </table>
+                  </div>
+                </div>
+                <div>
+                  <h3>Active connections</h3>
+                  <div class="table-wrapper compact">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th scope="col">Process</th>
+                          <th scope="col">Local</th>
+                          <th scope="col">Remote</th>
+                          <th scope="col">State</th>
+                        </tr>
+                      </thead>
+                      <tbody id="host-connection-rows"></tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+
+              <div class="diagnostics-section">
+                <h3>Collector notes</h3>
+                <ul id="host-overview-notes" class="audit-list compact-list"></ul>
+              </div>
+            </div>
+          </article>
+
+          <article class="panel collapsible-panel" data-panel="heartbeat" data-collapsible="heartbeat" data-default-collapsed="true">
+            <div class="panel-header">
+              <div>
+                <h2>Agent Heartbeat</h2>
+                <p class="panel-copy" id="heartbeat-summary">No local heartbeats received yet.</p>
+              </div>
+              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="heartbeat-content">Show heartbeat</button>
+            </div>
+            <div class="collapsible-content" id="heartbeat-content">
+              <div class="table-wrapper compact">
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">Source</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">Last seen</th>
+                      <th scope="col">TTL</th>
+                      <th scope="col">Message</th>
+                    </tr>
+                  </thead>
+                  <tbody id="heartbeat-rows"></tbody>
+                </table>
+              </div>
+            </div>
+          </article>
+        </section>
+      </section>
+        </section>
+      </div>
+    </main>
+
+    <script src="/app.js?v=phase5" defer></script>
+  </body>
+</html>

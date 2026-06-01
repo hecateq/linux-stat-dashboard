@@ -1,0 +1,190 @@
+- main [ref=e2]:
+  - generic [ref=e3]:
+    - generic [ref=e4]:
+      - paragraph [ref=e5]: Local monitoring and control center
+      - heading "Linux Status Dashboard" [level=1] [ref=e6]
+      - paragraph [ref=e7]: Temperature, CPU activity, network traffic, fan control, alerts and audit history from one local dashboard.
+    - generic [ref=e8]:
+      - generic [ref=e9]:
+        - text: Host
+        - strong [ref=e10]: Loading...
+      - generic [ref=e11]:
+        - text: Refresh
+        - strong [ref=e12]: 5s
+      - generic [ref=e13]:
+        - text: Status
+        - strong [ref=e14]: Online
+  - generic [ref=e15]:
+    - article [ref=e16]:
+      - text: Uptime
+      - strong [ref=e17]: "-"
+      - text: "Load: -"
+    - article [ref=e18]:
+      - text: CPU activity
+      - strong [ref=e19]: "-"
+      - text: "Frequency: -"
+    - article [ref=e20]:
+      - text: RAM
+      - strong [ref=e21]: "-"
+      - text: "Available: -"
+    - article [ref=e22]:
+      - text: Swap
+      - strong [ref=e23]: "-"
+      - text: "-"
+    - article [ref=e24]:
+      - text: GPU
+      - strong [ref=e25]: "-"
+      - text: "-"
+    - article [ref=e26]:
+      - text: Network I/O
+      - strong [ref=e27]: "-"
+      - text: Waiting for sample...
+  - generic [ref=e28]:
+    - generic [ref=e29]:
+      - heading "Alerts & Notes" [level=2] [ref=e30]
+      - generic [ref=e31]: Waiting for first update...
+    - generic [ref=e32]:
+      - list
+      - list
+  - generic [ref=e33]:
+    - article [ref=e34]:
+      - generic [ref=e35]:
+        - generic [ref=e36]:
+          - heading "GPU fan control" [level=2] [ref=e37]
+          - paragraph [ref=e38]: Loading fan state…
+        - generic [ref=e39]:
+          - text: Mode
+          - strong [ref=e40]: "-"
+      - generic [ref=e41]:
+        - generic [ref=e42]: "Profile: -"
+        - generic [ref=e43]: "Range: -"
+      - generic [ref=e44]:
+        - button "Curve" [ref=e45] [cursor=pointer]
+        - button "Silent" [ref=e46] [cursor=pointer]
+        - button "Balanced" [ref=e47] [cursor=pointer]
+        - button "Performance" [ref=e48] [cursor=pointer]
+        - button "Extreme" [ref=e49] [cursor=pointer]
+      - generic [ref=e50]:
+        - generic [ref=e51]: Manual fan speed
+        - strong [ref=e52]: 60%
+      - slider "Manual fan speed 60%" [ref=e53]: "60"
+      - paragraph [ref=e54]: Choose a named profile for quick switching, or drag the slider to create a custom manual speed. The backend write happens when you release the slider.
+    - article [ref=e55]:
+      - generic [ref=e56]:
+        - generic [ref=e57]:
+          - heading "Persistent settings" [level=2] [ref=e58]
+          - paragraph [ref=e59]: Saved in the local config file and reused by the backend on the next refresh.
+        - button "Save settings" [ref=e60] [cursor=pointer]
+      - generic [ref=e61]:
+        - generic [ref=e62]:
+          - generic [ref=e63]: Refresh (seconds)
+          - spinbutton "Refresh (seconds)" [ref=e64]
+        - generic [ref=e65]:
+          - generic [ref=e66]: GPU warning
+          - spinbutton "GPU warning" [ref=e67]
+        - generic [ref=e68]:
+          - generic [ref=e69]: GPU critical
+          - spinbutton "GPU critical" [ref=e70]
+        - generic [ref=e71]:
+          - generic [ref=e72]: CPU warning
+          - spinbutton "CPU warning" [ref=e73]
+        - generic [ref=e74]:
+          - generic [ref=e75]: Memory warning
+          - spinbutton "Memory warning" [ref=e76]
+        - generic [ref=e77]:
+          - generic [ref=e78]: Disk warning
+          - spinbutton "Disk warning" [ref=e79]
+      - generic [ref=e80]:
+        - checkbox "Allow advanced manual fan range (25–100%)" [ref=e81]
+        - generic [ref=e82]: Allow advanced manual fan range (25–100%)
+      - paragraph [ref=e83]: "Config path: waiting for backend…"
+  - generic [ref=e84]:
+    - article [ref=e85]:
+      - heading "CPU activity" [level=2] [ref=e87]
+      - generic [ref=e88]:
+        - generic [ref=e89]:
+          - paragraph [ref=e90]: Total usage
+          - paragraph [ref=e92]: Waiting for sample…
+        - paragraph [ref=e94]: Per-core
+    - article [ref=e95]:
+      - heading "Network I/O" [level=2] [ref=e97]
+      - table [ref=e99]:
+        - rowgroup [ref=e100]:
+          - row "Interface Type Download Upload" [ref=e101]:
+            - columnheader "Interface" [ref=e102]
+            - columnheader "Type" [ref=e103]
+            - columnheader "Download" [ref=e104]
+            - columnheader "Upload" [ref=e105]
+        - rowgroup
+    - article [ref=e106]:
+      - heading "Disk I/O" [level=2] [ref=e108]
+      - table [ref=e110]:
+        - rowgroup [ref=e111]:
+          - row "Disk Model Read Write Busy" [ref=e112]:
+            - columnheader "Disk" [ref=e113]
+            - columnheader "Model" [ref=e114]
+            - columnheader "Read" [ref=e115]
+            - columnheader "Write" [ref=e116]
+            - columnheader "Busy" [ref=e117]
+        - rowgroup
+    - article [ref=e118]:
+      - heading "Temperatures" [level=2] [ref=e120]
+      - table [ref=e122]:
+        - rowgroup [ref=e123]:
+          - row "Category Label Chip Value" [ref=e124]:
+            - columnheader "Category" [ref=e125]
+            - columnheader "Label" [ref=e126]
+            - columnheader "Chip" [ref=e127]
+            - columnheader "Value" [ref=e128]
+        - rowgroup
+    - article [ref=e129]:
+      - heading "Disks" [level=2] [ref=e131]
+    - article [ref=e132]:
+      - heading "Top processes" [level=2] [ref=e134]
+      - table [ref=e136]:
+        - rowgroup [ref=e137]:
+          - row "PID Command CPU RAM Swap VRAM RAM %" [ref=e138]:
+            - columnheader "PID" [ref=e139]
+            - columnheader "Command" [ref=e140]
+            - columnheader "CPU" [ref=e141]
+            - columnheader "RAM" [ref=e142]
+            - columnheader "Swap" [ref=e143]
+            - columnheader "VRAM" [ref=e144]
+            - columnheader "RAM %" [ref=e145]
+        - rowgroup
+    - article [ref=e146]:
+      - heading "Swap by process" [level=2] [ref=e148]
+      - table [ref=e150]:
+        - rowgroup [ref=e151]:
+          - row "PID Command Swap RAM" [ref=e152]:
+            - columnheader "PID" [ref=e153]
+            - columnheader "Command" [ref=e154]
+            - columnheader "Swap" [ref=e155]
+            - columnheader "RAM" [ref=e156]
+        - rowgroup
+    - article [ref=e157]:
+      - heading "Fans & GPU detail" [level=2] [ref=e159]
+      - generic [ref=e160]:
+        - generic [ref=e161]:
+          - heading "Fans" [level=3] [ref=e162]
+          - table [ref=e164]:
+            - rowgroup [ref=e165]:
+              - row "Label Chip RPM" [ref=e166]:
+                - columnheader "Label" [ref=e167]
+                - columnheader "Chip" [ref=e168]
+                - columnheader "RPM" [ref=e169]
+            - rowgroup
+        - heading "GPUs" [level=3] [ref=e171]
+        - generic [ref=e172]:
+          - heading "GPU VRAM by process" [level=3] [ref=e173]
+          - table [ref=e175]:
+            - rowgroup [ref=e176]:
+              - row "GPU PID Process VRAM" [ref=e177]:
+                - columnheader "GPU" [ref=e178]
+                - columnheader "PID" [ref=e179]
+                - columnheader "Process" [ref=e180]
+                - columnheader "VRAM" [ref=e181]
+            - rowgroup
+    - article [ref=e182]:
+      - heading "Action audit log" [level=2] [ref=e184]
+      - list

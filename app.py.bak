@@ -1,0 +1,4830 @@
+#!/usr/bin/env python3
+from __future__ import annotations
+
+import argparse
+import copy
+import errno
+import functools
+import ipaddress
+import json
+import os
+import pwd
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import threading
+import time
+from http import HTTPStatus
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+from urllib.parse import parse_qs, urlparse
+
+APP_DIR = Path(__file__).resolve().parent
+STATIC_DIR = APP_DIR / "static"
+DEFAULT_HOST = "127.0.0.1"
+DEFAULT_PORT = 3580
+REFRESH_SECONDS = 5
+TOP_PROCESS_COUNT = 8
+FAN_CURVE_SERVICE = "nvidia-fan-curve.service"
+GPU_FAN_MIN_SPEED = 25
+GPU_FAN_MAX_SPEED = 100
+GPU_FAN_SAFE_MIN_SPEED = 35
+GPU_FAN_SAFE_MAX_SPEED = 90
+CONFIG_DIR = Path.home() / ".config" / "linux-status-dashboard"
+DATA_DIR = Path.home() / ".local" / "share" / "linux-status-dashboard"
+CONFIG_PATH = CONFIG_DIR / "config.json"
+AUDIT_LOG_PATH = DATA_DIR / "actions.log"
+ALERT_HISTORY_LIMIT = 25
+DEFAULT_HEARTBEAT_TTL_SECONDS = 60
+MAX_HEARTBEAT_TTL_SECONDS = 3600
+MAX_HEARTBEAT_ENTRIES = 64
+DEFAULT_ALERT_COOLDOWN_SECONDS = 300
+RUNTIME_ALERT_TTL_SECONDS = 900
+RUNTIME_ALERT_RECOVERY_RETENTION_SECONDS = 120
+SERVICE_LOG_LINE_LIMIT = 8
+SAFE_PROCESS_ACTION = "lower_priority"
+DEFAULT_NICE_INCREASE = 5
+MAX_NICE_INCREASE = 10
+HOST_OVERVIEW_REFRESH_SECONDS = 60
+HOST_OVERVIEW_STALE_SECONDS = 120
+HOST_OVERVIEW_MAX_LISTENERS = 8
+HOST_OVERVIEW_MAX_CONNECTIONS = 8
+
+PROTECTED_PROCESS_NAMES = frozenset(
+    {
+        "init",
+        "systemd",
+        "kthreadd",
+        "dbus-daemon",
+        "dbus-broker",
+        "sddm",
+        "xorg",
+        "xwayland",
+        "kwin",
+        "kwin_wayland",
+        "kwin_x11",
+        "plasmashell",
+        "ksmserver",
+        "pipewire",
+        "wireplumber",
+    }
+)
+
+ALERT_THRESHOLD_KEYS = (
+    "gpuTempWarning",
+    "gpuTempCritical",
+    "cpuTempWarning",
+    "cpuTempCritical",
+    "memoryWarning",
+    "memoryCritical",
+    "diskWarning",
+    "diskCritical",
+)
+
+DEFAULT_WATCHED_PORTS = [
+    {"label": "Dashboard", "host": "127.0.0.1", "port": DEFAULT_PORT},
+    {"label": "Local web dev", "host": "127.0.0.1", "port": 3000},
+    {"label": "Ollama", "host": "127.0.0.1", "port": 11434},
+    {"label": "PostgreSQL", "host": "127.0.0.1", "port": 5432},
+    {"label": "Redis", "host": "127.0.0.1", "port": 6379},
+    {"label": "MongoDB", "host": "127.0.0.1", "port": 27017},
+]
+
+DEFAULT_PING_TARGETS = [
+    {"label": "Loopback IPv4", "host": "127.0.0.1"},
+    {"label": "Localhost", "host": "localhost"},
+    {"label": "Loopback IPv6", "host": "::1"},
+]
+
+DEVELOPER_SERVICE_ALLOWLIST = [
+    {
+        "id": "linux-status-dashboard",
+        "label": "Linux Status Dashboard",
+        "units": [
+            {"name": "linux-status-dashboard.service", "scope": "user"},
+            {"name": "linux-status-dashboard.service", "scope": "system"},
+        ],
+        "ports": [DEFAULT_PORT],
+    },
+    {
+        "id": "nvidia-fan-curve",
+        "label": "NVIDIA Fan Curve",
+        "units": [{"name": FAN_CURVE_SERVICE, "scope": "user"}],
+        "ports": [],
+    },
+    {
+        "id": "docker",
+        "label": "Docker",
+        "units": [
+            {"name": "docker.service", "scope": "system"},
+            {"name": "docker.socket", "scope": "system"},
+        ],
+        "ports": [],
+    },
+    {
+        "id": "postgresql",
+        "label": "PostgreSQL",
+        "units": [
+            {"name": "postgresql.service", "scope": "system"},
+            {"name": "postgresql@.service", "scope": "system"},
+        ],
+        "ports": [5432],
+    },
+    {
+        "id": "redis",
+        "label": "Redis",
+        "units": [
+            {"name": "redis.service", "scope": "system"},
+            {"name": "redis-server.service", "scope": "system"},
+        ],
+        "ports": [6379],
+    },
+    {
+        "id": "mongodb",
+        "label": "MongoDB",
+        "units": [
+            {"name": "mongod.service", "scope": "system"},
+            {"name": "mongodb.service", "scope": "system"},
+        ],
+        "ports": [27017],
+    },
+    {
+        "id": "ollama",
+        "label": "Ollama",
+        "units": [{"name": "ollama.service", "scope": "system"}],
+        "ports": [11434],
+    },
+]
+
+SERVICE_ACTION_ALLOWLIST: dict[str, dict[str, Any]] = {
+    "nvidia-fan-curve": {
+        "label": "NVIDIA Fan Curve",
+        "scope": "user",
+        "unit": FAN_CURVE_SERVICE,
+        "actions": ["restart"],
+    },
+}
+
+FAN_PROFILE_SPEEDS = {
+    "silent": 45,
+    "balanced": 60,
+    "performance": 75,
+    "extreme": 90,
+}
+
+FAN_PROFILE_LABELS = {
+    "curve": "Curve",
+    "silent": "Silent",
+    "balanced": "Balanced",
+    "performance": "Performance",
+    "extreme": "Extreme",
+    "custom": "Custom",
+}
+
+DEFAULT_CONFIG: dict[str, Any] = {
+    "app": {
+        "theme": "calm-dark",
+        "layout": "adaptive",
+        "refreshIntervalMs": REFRESH_SECONDS * 1000,
+    },
+    "dashboard": {
+        "layout": "normal",
+        "cards": [
+            "summary",
+            "alerts",
+            "cpu",
+            "power",
+            "network",
+            "ping",
+            "disk_io",
+            "developer",
+            "heartbeat",
+            "temperatures",
+            "disks",
+            "top_processes",
+            "swap_process",
+            "fans_gpu",
+            "history",
+            "audit_log",
+            "automation",
+            "diagnostics",
+            "host_overview",
+        ],
+    },
+    "fan": {
+        "mode": "curve",
+        "profile": "balanced",
+        "manualSpeed": 60,
+        "allowAdvancedRange": False,
+    },
+    "widget": {
+        "expanded": False,
+        "layout": "normal",
+        "cards": [
+            "summary",
+            "cpu",
+            "memory",
+            "gpu",
+            "disk",
+            "fan_control",
+            "status",
+        ],
+    },
+    "alerts": {
+        "gpuTempWarning": 80,
+        "gpuTempCritical": 87,
+        "cpuTempWarning": 85,
+        "cpuTempCritical": 92,
+        "memoryWarning": 90,
+        "memoryCritical": 96,
+        "diskWarning": 92,
+        "diskCritical": 97,
+        "cooldownSeconds": DEFAULT_ALERT_COOLDOWN_SECONDS,
+    },
+    "developer": {
+        "watchedPorts": copy.deepcopy(DEFAULT_WATCHED_PORTS),
+    },
+    "ping": {
+        "targets": copy.deepcopy(DEFAULT_PING_TARGETS),
+        "cacheSeconds": 30,
+    },
+    "automation": {
+        "fanCurveSelfHeal": {
+            "enabled": True,
+            "cooldownSeconds": 900,
+        }
+    },
+}
+
+CONFIG_LOCK = threading.RLock()
+CPU_LOCK = threading.Lock()
+NETWORK_LOCK = threading.Lock()
+ALERT_LOCK = threading.Lock()
+AUDIT_WRITE_LOCK = threading.Lock()
+DISK_IO_LOCK = threading.Lock()
+HISTORY_LOCK = threading.Lock()
+HEARTBEAT_LOCK = threading.Lock()
+PING_LOCK = threading.Lock()
+HOST_OVERVIEW_LOCK = threading.Lock()
+AUTOMATION_LOCK = threading.Lock()
+_cpu_snapshot: dict[str, Any] | None = None
+_network_snapshot: dict[str, Any] | None = None
+_disk_io_snapshot: dict[str, Any] | None = None
+_alert_state: dict[str, str] = {}
+_alert_history: list[dict[str, Any]] = []
+_alert_emission_state: dict[str, int] = {}
+_runtime_alerts: dict[str, dict[str, Any]] = {}
+_metric_history_samples: list[dict[str, Any]] = []
+_heartbeat_state: dict[str, dict[str, Any]] = {}
+_ping_cache: dict[str, Any] | None = None
+_host_overview_cache: dict[str, Any] | None = None
+_automation_rules_state: dict[str, dict[str, Any]] = {}
+_automation_thread_started = False
+
+AUTOMATION_FAN_CURVE_TRIGGER_SAMPLES = 3
+AUTOMATION_MIN_COOLDOWN_SECONDS = 60
+AUTOMATION_MAX_COOLDOWN_SECONDS = 86400
+AUTOMATION_EVALUATION_INTERVAL_SECONDS = 30
+
+PROC_ROOT = Path("/proc")
+DISK_SECTOR_BYTES = 512
+METRIC_HISTORY_RETENTION_SECONDS = 3600
+METRIC_HISTORY_MAX_SAMPLES = 720
+METRIC_HISTORY_MIN_INTERVAL_SECONDS = 1
+
+TEMPERATURE_TOKENS = (
+    "temp",
+    "tctl",
+    "tccd",
+    "systin",
+    "cputin",
+    "auxtin",
+    "composite",
+    "sensor",
+    "pch",
+    "dimm",
+    "smbusmaster",
+)
+
+
+def default_config() -> dict[str, Any]:
+    return copy.deepcopy(DEFAULT_CONFIG)
+
+
+def ensure_storage_dirs() -> None:
+    CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def merge_dict(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
+    merged = copy.deepcopy(base)
+    for key, value in override.items():
+        if isinstance(value, dict) and isinstance(merged.get(key), dict):
+            merged[key] = merge_dict(merged[key], value)
+        else:
+            merged[key] = value
+    return merged
+
+
+def clamp_int(value: Any, minimum: int, maximum: int, fallback: int) -> int:
+    try:
+        numeric = int(value)
+    except (TypeError, ValueError):
+        return fallback
+    return max(minimum, min(maximum, numeric))
+
+
+def clamp_float(value: Any, minimum: float, maximum: float, fallback: float) -> float:
+    try:
+        numeric = float(value)
+    except (TypeError, ValueError):
+        return fallback
+    return max(minimum, min(maximum, numeric))
+
+
+def parse_port_number(value: Any) -> int | None:
+    try:
+        numeric = int(value)
+    except (TypeError, ValueError):
+        return None
+    if 1 <= numeric <= 65535:
+        return numeric
+    return None
+
+
+def normalize_local_host(value: Any) -> str:
+    host = str(value or "127.0.0.1").strip().lower()
+    if host in {"127.0.0.1", "localhost", "::1"}:
+        return "127.0.0.1"
+    return "127.0.0.1"
+
+
+def normalize_watched_ports(value: Any) -> list[dict[str, Any]]:
+    entries = value if isinstance(value, list) else []
+    normalized: list[dict[str, Any]] = []
+    seen: set[tuple[str, int]] = set()
+
+    for item in entries:
+        if isinstance(item, int):
+            host = "127.0.0.1"
+            port = parse_port_number(item)
+            label = f"Port {port}" if port else ""
+        elif isinstance(item, dict):
+            host = normalize_local_host(item.get("host"))
+            port = parse_port_number(item.get("port"))
+            label = str(item.get("label") or "").strip()
+        else:
+            continue
+
+        if not port:
+            continue
+
+        key = (host, port)
+        if key in seen:
+            continue
+        seen.add(key)
+
+        normalized.append(
+            {
+                "label": label or f"{host}:{port}",
+                "host": host,
+                "port": port,
+            }
+        )
+
+    if normalized:
+        return normalized[:16]
+    return copy.deepcopy(DEFAULT_WATCHED_PORTS)
+
+
+def normalize_ping_host(value: Any) -> str | None:
+    host = str(value or "").strip()
+    if not host:
+        return None
+
+    lowered = host.lower()
+    local_hostnames = {
+        "localhost",
+        socket.gethostname().strip().lower(),
+        socket.getfqdn().strip().lower(),
+    }
+    if lowered in local_hostnames or lowered.endswith(".local"):
+        return host
+
+    try:
+        address = ipaddress.ip_address(lowered)
+    except ValueError:
+        return None
+
+    if address.is_loopback or address.is_private or address.is_link_local:
+        return address.compressed
+    return None
+
+
+def normalize_ping_targets(value: Any) -> list[dict[str, str]]:
+    entries = value if isinstance(value, list) else []
+    normalized: list[dict[str, str]] = []
+    seen: set[str] = set()
+
+    for item in entries:
+        if isinstance(item, str):
+            host = normalize_ping_host(item)
+            label = str(item).strip()
+        elif isinstance(item, dict):
+            host = normalize_ping_host(item.get("host"))
+            label = str(item.get("label") or item.get("host") or "").strip()
+        else:
+            continue
+
+        if not host:
+            continue
+
+        host_key = host.lower()
+        if host_key in seen:
+            continue
+        seen.add(host_key)
+        normalized.append({"label": label or host, "host": host})
+
+    if normalized:
+        return normalized[:8]
+    return copy.deepcopy(DEFAULT_PING_TARGETS)
+
+
+def normalize_card_list(value: Any, default_cards: list[str]) -> list[str]:
+    if not isinstance(value, list):
+        return list(default_cards)
+
+    normalized: list[str] = []
+    seen: set[str] = set()
+    allowed_cards = set(default_cards)
+    for item in value:
+        card_id = str(item or "").strip().lower()
+        if not card_id or card_id not in allowed_cards or card_id in seen:
+            continue
+        seen.add(card_id)
+        normalized.append(card_id)
+
+    if normalized:
+        return normalized
+    return list(default_cards)
+
+
+def normalize_dashboard_cards(value: Any) -> list[str]:
+    return normalize_card_list(value, DEFAULT_CONFIG["dashboard"]["cards"])
+
+
+def normalize_widget_cards(value: Any) -> list[str]:
+    return normalize_card_list(value, DEFAULT_CONFIG["widget"]["cards"])
+
+
+def normalize_heartbeat_payload(payload: dict[str, Any], now: int | None = None) -> dict[str, Any]:
+    timestamp = int(now if now is not None else time.time())
+    source = str(payload.get("source") or payload.get("agent") or payload.get("name") or "").strip()[:80]
+    status = str(payload.get("status") or "ok").strip().lower()
+    if status not in {"ok", "warn", "error", "idle", "running"}:
+        status = "ok"
+    message = str(payload.get("message") or "").strip()[:240]
+    ttl_seconds = clamp_int(payload.get("ttlSeconds"), 5, MAX_HEARTBEAT_TTL_SECONDS, DEFAULT_HEARTBEAT_TTL_SECONDS)
+    details = payload.get("details") if isinstance(payload.get("details"), dict) else {}
+    return {
+        "source": source,
+        "status": status,
+        "message": message,
+        "ttlSeconds": ttl_seconds,
+        "details": details,
+        "lastSeenTs": timestamp,
+    }
+
+
+def purge_stale_heartbeats(now: int | None = None) -> None:
+    timestamp = int(now if now is not None else time.time())
+    stale_sources = [
+        source
+        for source, record in _heartbeat_state.items()
+        if build_heartbeat_entry(record, now=timestamp)["stale"]
+    ]
+    for source in stale_sources:
+        _heartbeat_state.pop(source, None)
+
+
+def build_heartbeat_entry(record: dict[str, Any], now: int | None = None) -> dict[str, Any]:
+    timestamp = int(now if now is not None else time.time())
+    ttl_seconds = clamp_int(record.get("ttlSeconds"), 5, MAX_HEARTBEAT_TTL_SECONDS, DEFAULT_HEARTBEAT_TTL_SECONDS)
+    last_seen_ts = clamp_int(record.get("lastSeenTs"), 0, 2**31 - 1, timestamp)
+    stale_after_ts = last_seen_ts + ttl_seconds
+    age_seconds = max(0, timestamp - last_seen_ts)
+    is_stale = timestamp > stale_after_ts
+    return {
+        "source": str(record.get("source") or "unknown"),
+        "status": str(record.get("status") or "ok"),
+        "message": str(record.get("message") or ""),
+        "ttlSeconds": ttl_seconds,
+        "lastSeenTs": last_seen_ts,
+        "staleAfterTs": stale_after_ts,
+        "ageSeconds": age_seconds,
+        "stale": is_stale,
+        "state": "stale" if is_stale else "fresh",
+        "details": record.get("details") if isinstance(record.get("details"), dict) else {},
+    }
+
+
+def upsert_heartbeat(payload: dict[str, Any], now: int | None = None) -> dict[str, Any]:
+    normalized = normalize_heartbeat_payload(payload, now=now)
+    if not normalized["source"]:
+        raise ValueError("Heartbeat requires a non-empty 'source'.")
+
+    with HEARTBEAT_LOCK:
+        purge_stale_heartbeats(now=now)
+        if normalized["source"] not in _heartbeat_state and len(_heartbeat_state) >= MAX_HEARTBEAT_ENTRIES:
+            raise ValueError("Heartbeat registry is full. Remove stale entries or reuse an existing source.")
+        _heartbeat_state[normalized["source"]] = normalized
+        record = dict(_heartbeat_state[normalized["source"]])
+    return build_heartbeat_entry(record, now=now)
+
+
+def build_heartbeat_payload(now: int | None = None) -> dict[str, Any]:
+    timestamp = int(now if now is not None else time.time())
+    with HEARTBEAT_LOCK:
+        purge_stale_heartbeats(now=timestamp)
+        entries = [build_heartbeat_entry(dict(record), now=timestamp) for record in _heartbeat_state.values()]
+
+    entries.sort(key=lambda item: (item["stale"], item["source"].lower()))
+    return {
+        "timestamp": timestamp,
+        "entries": entries,
+        "summary": {
+            "count": len(entries),
+            "fresh": sum(1 for item in entries if not item["stale"]),
+            "stale": sum(1 for item in entries if item["stale"]),
+            "error": sum(1 for item in entries if item["status"] == "error"),
+            "warn": sum(1 for item in entries if item["status"] == "warn"),
+        },
+    }
+
+
+def fan_speed_range(config: dict[str, Any]) -> dict[str, int]:
+    fan_config = config.get("fan", {})
+    if fan_config.get("allowAdvancedRange"):
+        return {"min": GPU_FAN_MIN_SPEED, "max": GPU_FAN_MAX_SPEED}
+    return {"min": GPU_FAN_SAFE_MIN_SPEED, "max": GPU_FAN_SAFE_MAX_SPEED}
+
+
+def normalize_fan_profile(profile: Any, manual_speed: int) -> str:
+    if isinstance(profile, str) and profile in {"curve", *FAN_PROFILE_SPEEDS.keys(), "custom"}:
+        return profile
+    for name, speed in FAN_PROFILE_SPEEDS.items():
+        if speed == manual_speed:
+            return name
+    return "custom"
+
+
+def fan_profile_label(profile: Any) -> str:
+    normalized = str(profile or "custom").strip().lower()
+    return FAN_PROFILE_LABELS.get(normalized, normalized.title() or "Custom")
+
+
+def available_fan_profiles() -> list[dict[str, Any]]:
+    return [
+        {
+            "id": profile_id,
+            "label": fan_profile_label(profile_id),
+            "speed": speed,
+        }
+        for profile_id, speed in FAN_PROFILE_SPEEDS.items()
+    ]
+
+
+def sanitize_config(candidate: Any) -> dict[str, Any]:
+    merged = merge_dict(default_config(), candidate if isinstance(candidate, dict) else {})
+
+    app_config = merged["app"]
+    app_config["theme"] = str(app_config.get("theme") or "calm-dark")
+    app_config["layout"] = str(app_config.get("layout") or "adaptive")
+    app_config["refreshIntervalMs"] = clamp_int(app_config.get("refreshIntervalMs"), 1000, 30000, REFRESH_SECONDS * 1000)
+
+    dashboard_config = merged["dashboard"]
+    dashboard_config["layout"] = str(dashboard_config.get("layout") or "normal").strip().lower()
+    if dashboard_config["layout"] not in {"normal", "vertical"}:
+        dashboard_config["layout"] = "normal"
+    dashboard_config["cards"] = normalize_dashboard_cards(dashboard_config.get("cards"))
+
+    fan_config = merged["fan"]
+    fan_config["allowAdvancedRange"] = bool(fan_config.get("allowAdvancedRange"))
+    active_range = fan_speed_range(merged)
+    fan_config["manualSpeed"] = clamp_int(fan_config.get("manualSpeed"), active_range["min"], active_range["max"], 60)
+    fan_config["mode"] = str(fan_config.get("mode") or "curve")
+    if fan_config["mode"] not in {"curve", "manual", "auto"}:
+        fan_config["mode"] = "curve"
+    fan_config["profile"] = normalize_fan_profile(fan_config.get("profile"), fan_config["manualSpeed"])
+
+    widget_config = merged["widget"]
+    widget_config["expanded"] = bool(widget_config.get("expanded"))
+    widget_config["layout"] = str(widget_config.get("layout") or "normal").strip().lower()
+    if widget_config["layout"] not in {"normal", "vertical"}:
+        widget_config["layout"] = "normal"
+    widget_config["cards"] = normalize_widget_cards(widget_config.get("cards"))
+
+    alerts_config = merged["alerts"]
+    for key in ALERT_THRESHOLD_KEYS:
+        alerts_config[key] = clamp_int(alerts_config.get(key), 1, 100, int(DEFAULT_CONFIG["alerts"][key]))
+    alerts_config["cooldownSeconds"] = clamp_int(
+        alerts_config.get("cooldownSeconds"), 0, 3600, DEFAULT_ALERT_COOLDOWN_SECONDS
+    )
+
+    alerts_config["gpuTempCritical"] = max(alerts_config["gpuTempWarning"] + 1, alerts_config["gpuTempCritical"])
+    alerts_config["cpuTempCritical"] = max(alerts_config["cpuTempWarning"] + 1, alerts_config["cpuTempCritical"])
+    alerts_config["memoryCritical"] = max(alerts_config["memoryWarning"] + 1, alerts_config["memoryCritical"])
+    alerts_config["diskCritical"] = max(alerts_config["diskWarning"] + 1, alerts_config["diskCritical"])
+
+    developer_config = merged["developer"]
+    developer_config["watchedPorts"] = normalize_watched_ports(developer_config.get("watchedPorts"))
+
+    ping_config = merged["ping"]
+    ping_config["targets"] = normalize_ping_targets(ping_config.get("targets"))
+    ping_config["cacheSeconds"] = clamp_int(ping_config.get("cacheSeconds"), 10, 300, 30)
+
+    automation_config = merged["automation"] if isinstance(merged.get("automation"), dict) else {}
+    fan_self_heal = automation_config.get("fanCurveSelfHeal") if isinstance(automation_config.get("fanCurveSelfHeal"), dict) else {}
+    automation_config["fanCurveSelfHeal"] = {
+        "enabled": bool(fan_self_heal.get("enabled", DEFAULT_CONFIG["automation"]["fanCurveSelfHeal"]["enabled"])),
+        "cooldownSeconds": clamp_int(
+            fan_self_heal.get("cooldownSeconds"),
+            AUTOMATION_MIN_COOLDOWN_SECONDS,
+            AUTOMATION_MAX_COOLDOWN_SECONDS,
+            DEFAULT_CONFIG["automation"]["fanCurveSelfHeal"]["cooldownSeconds"],
+        ),
+    }
+    merged["automation"] = automation_config
+
+    return merged
+
+
+def save_config(config: dict[str, Any]) -> dict[str, Any]:
+    sanitized = sanitize_config(config)
+    with CONFIG_LOCK:
+        ensure_storage_dirs()
+        payload = json.dumps(sanitized, indent=2, sort_keys=True)
+        temp_path = CONFIG_PATH.with_suffix(".tmp")
+        temp_path.write_text(f"{payload}\n", encoding="utf-8")
+        temp_path.replace(CONFIG_PATH)
+    return sanitized
+
+
+def load_config() -> dict[str, Any]:
+    with CONFIG_LOCK:
+        ensure_storage_dirs()
+        raw_config: Any = {}
+        if CONFIG_PATH.exists():
+            try:
+                raw_config = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                raw_config = {}
+
+        sanitized = sanitize_config(raw_config)
+        if not CONFIG_PATH.exists() or sanitized != raw_config:
+            try:
+                sanitized = save_config(sanitized)
+            except OSError:
+                return sanitized
+        return sanitized
+
+
+def audit_entry(actor: str, action: str, result: str, message: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+    timestamp = int(time.time())
+    return {
+        "ts": timestamp,
+        "time": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(timestamp)),
+        "actor": actor,
+        "action": action,
+        "result": result,
+        "message": message,
+        "payload": payload or {},
+    }
+
+
+def append_audit_log(actor: str, action: str, result: str, message: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+    entry = audit_entry(actor, action, result, message, payload)
+    try:
+        ensure_storage_dirs()
+        with AUDIT_WRITE_LOCK:
+            with AUDIT_LOG_PATH.open("a", encoding="utf-8") as handle:
+                handle.write(json.dumps(entry, ensure_ascii=True) + "\n")
+    except OSError:
+        entry["persistenceError"] = True
+    return entry
+
+
+def read_recent_audit_entries(limit: int = 12) -> list[dict[str, Any]]:
+    if not AUDIT_LOG_PATH.exists():
+        return []
+
+    entries: list[dict[str, Any]] = []
+    try:
+        with AUDIT_LOG_PATH.open("r", encoding="utf-8") as handle:
+            for line in handle:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    parsed = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if isinstance(parsed, dict):
+                    entries.append(parsed)
+    except OSError:
+        return []
+
+    return list(reversed(entries[-limit:]))
+
+
+def normalize_alert_text(message: Any) -> str:
+    return " ".join(str(message or "").strip().lower().split())
+
+
+def build_alert_fingerprint(source: str, severity: str, message: str) -> str:
+    return f"{source}|{severity}|{normalize_alert_text(message)}"
+
+
+def record_runtime_alert(
+    source: str,
+    severity: str,
+    message: str,
+    value: Any = None,
+    ttl_seconds: int = RUNTIME_ALERT_TTL_SECONDS,
+    recovery_message: str | None = None,
+    now: int | None = None,
+) -> None:
+    timestamp = int(now if now is not None else time.time())
+    with ALERT_LOCK:
+        _runtime_alerts[source] = {
+            "source": source,
+            "severity": severity,
+            "message": str(message or "").strip(),
+            "recoveryMessage": str(recovery_message or message or "").strip(),
+            "value": value,
+            "updatedTs": timestamp,
+            "expiresAt": timestamp + max(0, int(ttl_seconds)),
+        }
+
+
+def clear_runtime_alert(source: str, recovery_message: str | None = None, now: int | None = None) -> None:
+    timestamp = int(now if now is not None else time.time())
+    with ALERT_LOCK:
+        existing = _runtime_alerts.get(source)
+        if not existing:
+            return
+        existing["severity"] = "normal"
+        existing["updatedTs"] = timestamp
+        existing["expiresAt"] = timestamp + RUNTIME_ALERT_RECOVERY_RETENTION_SECONDS
+        if recovery_message:
+            existing["recoveryMessage"] = str(recovery_message).strip()
+
+
+def collect_runtime_alert_records(now: int | None = None) -> list[dict[str, Any]]:
+    timestamp = int(now if now is not None else time.time())
+    records: list[dict[str, Any]] = []
+    stale_sources: list[str] = []
+
+    with ALERT_LOCK:
+        for source, entry in list(_runtime_alerts.items()):
+            severity = str(entry.get("severity") or "normal")
+            expires_at = clamp_int(entry.get("expiresAt"), 0, 2**31 - 1, timestamp)
+            updated_ts = clamp_int(entry.get("updatedTs"), 0, 2**31 - 1, timestamp)
+
+            if severity != "normal" and expires_at and timestamp >= expires_at:
+                entry["severity"] = "normal"
+                entry["updatedTs"] = timestamp
+                entry["expiresAt"] = timestamp + RUNTIME_ALERT_RECOVERY_RETENTION_SECONDS
+                severity = "normal"
+                updated_ts = timestamp
+
+            message = entry.get("message") if severity != "normal" else entry.get("recoveryMessage")
+            records.append(
+                {
+                    "source": source,
+                    "severity": severity,
+                    "value": entry.get("value"),
+                    "message": str(message or entry.get("message") or source),
+                }
+            )
+
+            if severity == "normal" and timestamp - updated_ts >= RUNTIME_ALERT_RECOVERY_RETENTION_SECONDS:
+                stale_sources.append(source)
+
+        for source in stale_sources:
+            _runtime_alerts.pop(source, None)
+
+    return records
+
+
+def inspect_config_state() -> dict[str, Any]:
+    state = {
+        "path": str(CONFIG_PATH),
+        "exists": CONFIG_PATH.exists(),
+        "validJson": False,
+        "sanitized": True,
+        "error": "",
+    }
+
+    if not state["exists"]:
+        return state
+
+    try:
+        raw = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+    except OSError as exc:
+        state["error"] = str(exc)
+        return state
+    except json.JSONDecodeError as exc:
+        state["error"] = str(exc)
+        return state
+
+    state["validJson"] = True
+    state["sanitized"] = sanitize_config(raw) == raw if isinstance(raw, dict) else False
+    return state
+
+
+def command_status(command: str) -> dict[str, Any]:
+    location = shutil.which(command)
+    return {
+        "command": command,
+        "available": bool(location),
+        "path": location or "",
+    }
+
+
+def read_service_log_excerpt(unit: str, scope: str, limit: int = SERVICE_LOG_LINE_LIMIT) -> dict[str, Any]:
+    command = ["journalctl"]
+    if scope == "user":
+        command.append("--user")
+    command.extend(["-u", unit, "-n", str(max(1, limit)), "--no-pager", "--output=short-iso"])
+    process = run_process(command)
+    if not process:
+        return {"available": False, "lines": [], "error": "journalctl is unavailable."}
+    if process.returncode != 0:
+        error_text = (process.stderr or process.stdout).strip()
+        return {"available": False, "lines": [], "error": error_text or "Unable to read service logs."}
+    lines = [line.strip() for line in process.stdout.splitlines() if line.strip()]
+    return {"available": True, "lines": lines[-limit:], "error": ""}
+
+
+def collect_recent_service_logs(
+    service_rows: list[dict[str, Any]], limit: int = SERVICE_LOG_LINE_LIMIT
+) -> list[dict[str, Any]]:
+    snippets: list[dict[str, Any]] = []
+    for row in service_rows:
+        unit = str(row.get("unit") or "")
+        scope = str(row.get("scope") or "")
+        if unit in {"", "-"} or scope in {"", "-", "port"}:
+            continue
+        excerpt = read_service_log_excerpt(unit, scope, limit=limit)
+        snippets.append(
+            {
+                "serviceId": row.get("id", ""),
+                "label": row.get("label", unit),
+                "unit": unit,
+                "scope": scope,
+                "available": excerpt["available"],
+                "error": excerpt["error"],
+                "lines": excerpt["lines"],
+            }
+        )
+    return snippets[:4]
+
+
+def collect_diagnostics(port: int = DEFAULT_PORT, host: str = DEFAULT_HOST) -> dict[str, Any]:
+    config = load_config()
+    watched_ports = collect_watched_ports(config)
+    developer_services = collect_developer_services(watched_ports["watched"])
+    fan_control = query_nvidia_fan_control(config)
+    port_probe = probe_tcp_port("127.0.0.1", int(port))
+
+    return {
+        "timestamp": int(time.time()),
+        "health": {
+            "status": "ok",
+            "host": str(host),
+            "port": int(port),
+            "loopbackOnly": str(host).startswith("127.") or str(host) == "localhost" or str(host) == "::1",
+            "portProbe": port_probe,
+            "listener": detect_port_owner(int(port)) or "",
+        },
+        "commands": {
+            "nvidiaSmi": command_status("nvidia-smi"),
+            "nvidiaSettings": command_status("nvidia-settings"),
+            "sensors": command_status("sensors"),
+        },
+        "config": inspect_config_state(),
+        "fanControl": {
+            "available": fan_control.get("available", False),
+            "writeAllowed": fan_control.get("writeAllowed", False),
+            "readOnlyReason": fan_control.get("readOnlyReason", ""),
+            "mode": fan_control.get("mode", "unknown"),
+            "curveService": fan_control.get("curveService", {}),
+            "fanIds": fan_control.get("fanIds", []),
+        },
+        "developer": {
+            "watchedPorts": watched_ports,
+            "services": developer_services,
+        },
+        "recentState": {
+            "alertHistory": list(reversed(_alert_history[-8:])),
+            "runtimeAlerts": collect_runtime_alert_records(),
+            "fanEvents": read_recent_fan_events(6),
+            "auditLog": read_recent_audit_entries(8),
+        },
+        "serviceLogs": collect_recent_service_logs(developer_services["services"]),
+    }
+
+
+def parse_os_release_text(text: str) -> dict[str, str]:
+    fields: dict[str, str] = {}
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        cleaned = value.strip()
+        if len(cleaned) >= 2 and cleaned.startswith('"') and cleaned.endswith('"'):
+            cleaned = bytes(cleaned[1:-1], "utf-8").decode("unicode_escape")
+        fields[key.strip()] = cleaned
+    return fields
+
+
+def read_os_release_fields(paths: tuple[Path, ...] | None = None) -> dict[str, str]:
+    release_paths = paths or (Path("/etc/os-release"), Path("/usr/lib/os-release"))
+    for path in release_paths:
+        try:
+            if path.exists():
+                return parse_os_release_text(path.read_text(encoding="utf-8"))
+        except OSError:
+            continue
+    return {}
+
+
+def detect_session_type(environment: dict[str, str] | None = None) -> str:
+    env = environment or os.environ
+    explicit = str(env.get("XDG_SESSION_TYPE") or "").strip().lower()
+    if explicit in {"wayland", "x11", "tty"}:
+        return explicit
+    if env.get("WAYLAND_DISPLAY"):
+        return "wayland"
+    if env.get("DISPLAY"):
+        return "x11"
+    return "unknown"
+
+
+def classify_ip_scope(value: str) -> str:
+    try:
+        address = ipaddress.ip_address(value)
+    except ValueError:
+        return "unknown"
+    if address.is_loopback:
+        return "loopback"
+    if address.is_link_local:
+        return "link-local"
+    if address.is_private:
+        return "private"
+    if address.is_global:
+        return "public"
+    if address.is_unspecified:
+        return "wildcard"
+    return "unknown"
+
+
+def collect_host_addresses() -> list[dict[str, str]]:
+    addresses: list[dict[str, str]] = []
+    seen: set[tuple[str, str]] = set()
+
+    process = run_process(["ip", "-json", "addr", "show", "up"])
+    if process and process.returncode == 0:
+        try:
+            payload = json.loads(process.stdout)
+        except json.JSONDecodeError:
+            payload = []
+        if isinstance(payload, list):
+            for interface in payload:
+                if not isinstance(interface, dict):
+                    continue
+                for addr_info in interface.get("addr_info", []):
+                    if not isinstance(addr_info, dict):
+                        continue
+                    family = str(addr_info.get("family") or "").strip().lower()
+                    local = str(addr_info.get("local") or "").strip()
+                    if family not in {"inet", "inet6"} or not local:
+                        continue
+                    scope = classify_ip_scope(local)
+                    if scope == "loopback":
+                        continue
+                    normalized_family = "ipv4" if family == "inet" else "ipv6"
+                    key = (normalized_family, local)
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    addresses.append({"family": normalized_family, "value": local, "scope": scope})
+
+    if addresses:
+        return addresses[:4]
+
+    for host in {socket.gethostname().strip(), socket.getfqdn().strip()}:
+        if not host:
+            continue
+        try:
+            results = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
+        except socket.gaierror:
+            continue
+        for family, _, _, _, sockaddr in results:
+            if family not in {socket.AF_INET, socket.AF_INET6}:
+                continue
+            local = str(sockaddr[0]).split("%", 1)[0]
+            scope = classify_ip_scope(local)
+            if scope == "loopback":
+                continue
+            normalized_family = "ipv4" if family == socket.AF_INET else "ipv6"
+            key = (normalized_family, local)
+            if key in seen:
+                continue
+            seen.add(key)
+            addresses.append({"family": normalized_family, "value": local, "scope": scope})
+    return addresses[:4]
+
+
+def host_identity_error(message: str) -> dict[str, Any]:
+    uname = os.uname()
+    return {
+        "state": "error",
+        "summary": "Host identity collection failed.",
+        "hostname": socket.gethostname(),
+        "fqdn": socket.getfqdn(),
+        "sessionType": "unknown",
+        "uptimeHuman": "-",
+        "os": {"prettyName": "Unknown Linux", "id": "unknown", "versionId": ""},
+        "kernel": {"release": uname.release, "arch": uname.machine},
+        "addresses": [],
+        "error": message,
+        "notes": [],
+    }
+
+
+def collect_host_identity() -> dict[str, Any]:
+    uname = os.uname()
+    hostname = socket.gethostname()
+    fqdn = socket.getfqdn()
+    release = read_os_release_fields()
+    addresses = collect_host_addresses()
+    notes: list[str] = []
+    state = "ok"
+
+    pretty_name = release.get("PRETTY_NAME") or release.get("NAME") or "Linux"
+    if not release:
+        state = "partial"
+        notes.append("os-release metadata is unavailable on this host.")
+    if not addresses:
+        state = "partial"
+        notes.append("No non-loopback IP addresses were detected.")
+
+    session_type = detect_session_type()
+    summary = f"{hostname} • {pretty_name} • kernel {uname.release}"
+
+    return {
+        "state": state,
+        "summary": summary,
+        "hostname": hostname,
+        "fqdn": fqdn,
+        "sessionType": session_type,
+        "uptimeHuman": format_duration(read_uptime_seconds()),
+        "os": {
+            "prettyName": pretty_name,
+            "id": release.get("ID", "unknown"),
+            "versionId": release.get("VERSION_ID", ""),
+        },
+        "kernel": {"release": uname.release, "arch": uname.machine},
+        "addresses": addresses,
+        "error": "",
+        "notes": notes,
+    }
+
+
+def parse_socket_address(value: str) -> tuple[str, int | None]:
+    raw = str(value or "").strip()
+    if not raw:
+        return "", None
+
+    if raw.startswith("[") and "]" in raw:
+        host, _, remainder = raw[1:].partition("]")
+        port_text = remainder[1:] if remainder.startswith(":") else remainder
+    else:
+        host, separator, port_text = raw.rpartition(":")
+        if not separator:
+            return raw, None
+        if not host:
+            host = "*"
+
+    cleaned_host = host.strip().strip("[]").split("%", 1)[0] or "*"
+    if port_text == "*":
+        return cleaned_host, None
+    return cleaned_host, parse_port_number(port_text)
+
+
+def build_socket_display(host: str, port: int | None) -> str:
+    if port is None:
+        return host or "-"
+    return f"{host}:{port}"
+
+
+def parse_ss_process_field(value: str) -> dict[str, Any]:
+    process_match = re.search(r'"([^\"]+)"', value)
+    pid_match = re.search(r"pid=(\d+)", value)
+    return {
+        "process": process_match.group(1) if process_match else "-",
+        "pid": int(pid_match.group(1)) if pid_match else None,
+    }
+
+
+def parse_ss_snapshot_line(line: str) -> dict[str, Any] | None:
+    parts = line.split(maxsplit=6)
+    if len(parts) < 6:
+        return None
+
+    process_field = parts[6] if len(parts) > 6 else ""
+    local_host, local_port = parse_socket_address(parts[4])
+    peer_host, peer_port = parse_socket_address(parts[5])
+    process_meta = parse_ss_process_field(process_field)
+
+    return {
+        "proto": parts[0],
+        "state": parts[1],
+        "localHost": local_host,
+        "localPort": local_port,
+        "peerHost": peer_host,
+        "peerPort": peer_port,
+        "process": process_meta["process"],
+        "pid": process_meta["pid"],
+    }
+
+
+def classify_bind_exposure(host: str) -> dict[str, str]:
+    normalized = str(host or "").strip().lower()
+    if not normalized:
+        return {"scope": "unknown", "exposure": "unknown"}
+    if normalized in {"127.0.0.1", "::1", "localhost"}:
+        return {"scope": "loopback", "exposure": "local-only"}
+    if normalized in {"0.0.0.0", "::", "*"}:
+        return {"scope": "wildcard", "exposure": "network-visible"}
+
+    try:
+        address = ipaddress.ip_address(normalized)
+    except ValueError:
+        return {"scope": "unknown", "exposure": "unknown"}
+
+    if address.is_loopback:
+        return {"scope": "loopback", "exposure": "local-only"}
+    if address.is_unspecified:
+        return {"scope": "wildcard", "exposure": "network-visible"}
+    if address.is_private or address.is_link_local:
+        return {"scope": "private", "exposure": "network-visible"}
+    if address.is_global:
+        return {"scope": "public", "exposure": "network-visible"}
+    return {"scope": "unknown", "exposure": "unknown"}
+
+
+def network_exposure_error(message: str, state: str = "error") -> dict[str, Any]:
+    return {
+        "state": state,
+        "summary": "Network exposure data is unavailable.",
+        "counts": {
+            "listenersTotal": 0,
+            "localOnly": 0,
+            "networkVisible": 0,
+            "unknown": 0,
+            "established": 0,
+        },
+        "listeners": [],
+        "connections": [],
+        "error": message,
+        "notes": [],
+    }
+
+
+def collect_listening_sockets() -> dict[str, Any]:
+    process = run_process(["ss", "-H", "-ltnup"])
+    if process is None:
+        return {"state": "unsupported", "rows": [], "error": "ss command is unavailable."}
+    if process.returncode != 0:
+        error_text = (process.stderr or process.stdout).strip()
+        return {"state": "error", "rows": [], "error": error_text or "Unable to inspect listening sockets."}
+
+    rows: list[dict[str, Any]] = []
+    for raw_line in process.stdout.splitlines():
+        parsed = parse_ss_snapshot_line(raw_line)
+        if not parsed:
+            continue
+        exposure = classify_bind_exposure(parsed["localHost"])
+        rows.append(
+            {
+                "proto": parsed["proto"],
+                "bind": build_socket_display(parsed["localHost"], parsed["localPort"]),
+                "port": parsed["localPort"],
+                "process": parsed["process"],
+                "pid": parsed["pid"],
+                "scope": exposure["scope"],
+                "exposure": exposure["exposure"],
+            }
+        )
+
+    rows.sort(key=lambda row: (row["exposure"] != "network-visible", row["bind"], row["proto"]))
+    return {"state": "ok", "rows": rows, "error": ""}
+
+
+def collect_established_connections() -> dict[str, Any]:
+    process = run_process(["ss", "-H", "-tnp", "state", "established"])
+    if process is None:
+        return {"state": "unsupported", "rows": [], "error": "ss command is unavailable."}
+    if process.returncode != 0:
+        error_text = (process.stderr or process.stdout).strip()
+        return {"state": "error", "rows": [], "error": error_text or "Unable to inspect active connections."}
+
+    rows: list[dict[str, Any]] = []
+    for raw_line in process.stdout.splitlines():
+        parsed = parse_ss_snapshot_line(raw_line)
+        if not parsed:
+            continue
+        rows.append(
+            {
+                "proto": parsed["proto"],
+                "state": parsed["state"].lower(),
+                "local": build_socket_display(parsed["localHost"], parsed["localPort"]),
+                "remote": build_socket_display(parsed["peerHost"], parsed["peerPort"]),
+                "process": parsed["process"],
+                "pid": parsed["pid"],
+            }
+        )
+
+    rows.sort(key=lambda row: (normalize_process_name(row["process"]), row["remote"], row["local"]))
+    return {"state": "ok", "rows": rows, "error": ""}
+
+
+def collect_network_exposure() -> dict[str, Any]:
+    listener_result = collect_listening_sockets()
+    connection_result = collect_established_connections()
+
+    listener_rows = listener_result["rows"]
+    connection_rows = connection_result["rows"]
+    network_visible = sum(1 for row in listener_rows if row["exposure"] == "network-visible")
+    local_only = sum(1 for row in listener_rows if row["exposure"] == "local-only")
+    unknown = max(0, len(listener_rows) - network_visible - local_only)
+
+    notes: list[str] = []
+    errors = [result["error"] for result in (listener_result, connection_result) if result["error"]]
+    section_states = {listener_result["state"], connection_result["state"]}
+    if section_states == {"unsupported"}:
+        state = "unsupported"
+    elif "error" in section_states and not listener_rows and not connection_rows:
+        state = "error"
+    elif any(section_state in {"error", "unsupported"} for section_state in section_states):
+        state = "partial"
+    else:
+        state = "ok"
+
+    if listener_result["state"] != "ok":
+        notes.append(listener_result["error"] or "Listening socket inspection is unavailable.")
+    if connection_result["state"] != "ok":
+        notes.append(connection_result["error"] or "Active connection inspection is unavailable.")
+
+    summary = (
+        f"{len(listener_rows)} listeners • {local_only} local-only • {network_visible} network-visible"
+        f" • {len(connection_rows)} established"
+    )
+
+    return {
+        "state": state,
+        "summary": summary,
+        "counts": {
+            "listenersTotal": len(listener_rows),
+            "localOnly": local_only,
+            "networkVisible": network_visible,
+            "unknown": unknown,
+            "established": len(connection_rows),
+        },
+        "listeners": listener_rows[:HOST_OVERVIEW_MAX_LISTENERS],
+        "connections": connection_rows[:HOST_OVERVIEW_MAX_CONNECTIONS],
+        "error": " • ".join(errors),
+        "notes": notes,
+    }
+
+
+def parse_ufw_default_policies(text: str) -> tuple[str, str]:
+    match = re.search(
+        r"Default:\s*([a-z]+)\s*\(incoming\),\s*([a-z]+)\s*\(outgoing\)",
+        text,
+        flags=re.IGNORECASE,
+    )
+    if not match:
+        return "unknown", "unknown"
+    return match.group(1).lower(), match.group(2).lower()
+
+
+def parse_iptables_policies(text: str) -> tuple[str, str]:
+    incoming = "unknown"
+    outgoing = "unknown"
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("-P INPUT "):
+            incoming = stripped.removeprefix("-P INPUT ").strip().lower()
+        elif stripped.startswith("-P OUTPUT "):
+            outgoing = stripped.removeprefix("-P OUTPUT ").strip().lower()
+    return incoming, outgoing
+
+
+def firewall_summary_error(message: str, state: str = "error") -> dict[str, Any]:
+    return {
+        "state": state,
+        "summary": "Firewall summary is unavailable.",
+        "backend": "unknown",
+        "enabled": None,
+        "defaultIncoming": "unknown",
+        "defaultOutgoing": "unknown",
+        "error": message,
+        "notes": [],
+    }
+
+
+def collect_ufw_summary() -> dict[str, Any]:
+    process = run_process(["ufw", "status"])
+    if process is None:
+        return firewall_summary_error("ufw command is unavailable.", state="unsupported")
+    output = (process.stdout or process.stderr or "").strip()
+    if process.returncode != 0 and "status" not in output.lower():
+        return firewall_summary_error(output or "Unable to inspect UFW status.")
+
+    status_match = re.search(r"Status:\s*(active|inactive)", output, flags=re.IGNORECASE)
+    enabled = None if not status_match else status_match.group(1).lower() == "active"
+    default_incoming, default_outgoing = parse_ufw_default_policies(output)
+    state = "ok" if status_match else "partial"
+    summary = "UFW status is unavailable."
+    if enabled is True:
+        summary = "UFW active"
+    elif enabled is False:
+        summary = "UFW inactive"
+    if default_incoming != "unknown":
+        summary = f"{summary} • default incoming {default_incoming}"
+    return {
+        "state": state,
+        "summary": summary,
+        "backend": "ufw",
+        "enabled": enabled,
+        "defaultIncoming": default_incoming,
+        "defaultOutgoing": default_outgoing,
+        "error": "" if status_match else output or "Unable to parse UFW status.",
+        "notes": [],
+    }
+
+
+def collect_firewalld_summary() -> dict[str, Any]:
+    process = run_process(["firewall-cmd", "--state"])
+    if process is None:
+        return firewall_summary_error("firewall-cmd is unavailable.", state="unsupported")
+    output = (process.stdout or process.stderr or "").strip().lower()
+    if process.returncode == 0 and output == "running":
+        return {
+            "state": "ok",
+            "summary": "firewalld running",
+            "backend": "firewalld",
+            "enabled": True,
+            "defaultIncoming": "unknown",
+            "defaultOutgoing": "unknown",
+            "error": "",
+            "notes": [],
+        }
+    if "not running" in output:
+        return {
+            "state": "ok",
+            "summary": "firewalld not running",
+            "backend": "firewalld",
+            "enabled": False,
+            "defaultIncoming": "unknown",
+            "defaultOutgoing": "unknown",
+            "error": "",
+            "notes": [],
+        }
+    return firewall_summary_error(output or "Unable to inspect firewalld state.")
+
+
+def collect_nftables_summary() -> dict[str, Any]:
+    process = run_process(["nft", "list", "ruleset"])
+    if process is None:
+        return firewall_summary_error("nft command is unavailable.", state="unsupported")
+    if process.returncode != 0:
+        error_text = (process.stderr or process.stdout).strip()
+        return firewall_summary_error(error_text or "Unable to inspect nftables ruleset.")
+    has_rules = bool(process.stdout.strip())
+    return {
+        "state": "ok",
+        "summary": "nftables ruleset detected" if has_rules else "nftables ruleset is empty",
+        "backend": "nftables",
+        "enabled": has_rules,
+        "defaultIncoming": "unknown",
+        "defaultOutgoing": "unknown",
+        "error": "",
+        "notes": [],
+    }
+
+
+def collect_iptables_summary() -> dict[str, Any]:
+    process = run_process(["iptables", "-S"])
+    if process is None:
+        return firewall_summary_error("iptables is unavailable.", state="unsupported")
+    if process.returncode != 0:
+        error_text = (process.stderr or process.stdout).strip()
+        return firewall_summary_error(error_text or "Unable to inspect iptables rules.")
+
+    default_incoming, default_outgoing = parse_iptables_policies(process.stdout)
+    has_rules = bool(process.stdout.strip())
+    summary = "iptables rules detected" if has_rules else "iptables returned no rules"
+    if default_incoming != "unknown":
+        summary = f"{summary} • default incoming {default_incoming}"
+    return {
+        "state": "ok",
+        "summary": summary,
+        "backend": "iptables",
+        "enabled": has_rules,
+        "defaultIncoming": default_incoming,
+        "defaultOutgoing": default_outgoing,
+        "error": "",
+        "notes": [],
+    }
+
+
+def collect_firewall_summary() -> dict[str, Any]:
+    if shutil.which("ufw"):
+        return collect_ufw_summary()
+    if shutil.which("firewall-cmd"):
+        return collect_firewalld_summary()
+    if shutil.which("nft"):
+        return collect_nftables_summary()
+    if shutil.which("iptables"):
+        return collect_iptables_summary()
+    return firewall_summary_error("No supported firewall tool was detected.", state="unsupported")
+
+
+def build_host_overall_summary(network_exposure: dict[str, Any], firewall: dict[str, Any]) -> dict[str, str]:
+    counts = network_exposure.get("counts", {}) if isinstance(network_exposure, dict) else {}
+    listener_total = int(counts.get("listenersTotal") or 0)
+    network_visible = int(counts.get("networkVisible") or 0)
+    firewall_enabled = firewall.get("enabled") if isinstance(firewall, dict) else None
+
+    if network_exposure.get("state") in {"error", "unsupported"}:
+        return {
+            "state": "unknown",
+            "risk": "unknown",
+            "summary": "Network exposure data is unavailable.",
+        }
+
+    if network_visible > 0:
+        if firewall_enabled is True:
+            return {
+                "state": "warning",
+                "risk": "lan_visible",
+                "summary": f"{network_visible} network-visible listeners detected; {firewall.get('summary', 'firewall summary available')}",
+            }
+        if firewall_enabled is False:
+            return {
+                "state": "warning",
+                "risk": "lan_visible",
+                "summary": f"{network_visible} network-visible listeners detected; firewall is not reported active.",
+            }
+        return {
+            "state": "unknown",
+            "risk": "lan_visible",
+            "summary": f"{network_visible} network-visible listeners detected; firewall status is unknown.",
+        }
+
+    if listener_total > 0:
+        return {
+            "state": "ok",
+            "risk": "local_only",
+            "summary": "All detected listeners are loopback-only.",
+        }
+
+    return {
+        "state": "ok",
+        "risk": "local_only",
+        "summary": "No listening sockets were detected.",
+    }
+
+
+def build_host_overview_payload(now: int | None = None) -> dict[str, Any]:
+    global _host_overview_cache
+
+    timestamp = int(now if now is not None else time.time())
+    with HOST_OVERVIEW_LOCK:
+        cached = dict(_host_overview_cache) if isinstance(_host_overview_cache, dict) else None
+        if cached and timestamp < int(cached.get("nextRefreshAt") or 0):
+            payload = copy.deepcopy(cached["payload"])
+            payload["meta"]["cached"] = True
+            payload["meta"]["cacheAgeSeconds"] = max(0, timestamp - int(payload["meta"]["timestamp"]))
+            return payload
+
+    notes: list[str] = []
+    try:
+        identity = collect_host_identity()
+    except Exception as exc:  # pragma: no cover - defensive section fallback
+        identity = host_identity_error(str(exc))
+    try:
+        network_exposure = collect_network_exposure()
+    except Exception as exc:  # pragma: no cover - defensive section fallback
+        network_exposure = network_exposure_error(str(exc))
+    try:
+        firewall = collect_firewall_summary()
+    except Exception as exc:  # pragma: no cover - defensive section fallback
+        firewall = firewall_summary_error(str(exc))
+
+    for section in (identity, network_exposure, firewall):
+        notes.extend(section.pop("notes", []))
+        if section.get("state") == "error" and section.get("error"):
+            notes.append(str(section["error"]))
+
+    overall = build_host_overall_summary(network_exposure, firewall)
+    payload = {
+        "meta": {
+            "timestamp": timestamp,
+            "refreshSeconds": HOST_OVERVIEW_REFRESH_SECONDS,
+            "staleAfterSeconds": HOST_OVERVIEW_STALE_SECONDS,
+            "cached": False,
+            "cacheAgeSeconds": 0,
+        },
+        "identity": identity,
+        "networkExposure": network_exposure,
+        "firewall": firewall,
+        "overall": overall,
+        "notes": notes[:8],
+    }
+
+    with HOST_OVERVIEW_LOCK:
+        _host_overview_cache = {
+            "nextRefreshAt": timestamp + HOST_OVERVIEW_REFRESH_SECONDS,
+            "payload": copy.deepcopy(payload),
+        }
+
+    return payload
+
+
+def read_proc_stat() -> tuple[dict[str, int], list[dict[str, int]]]:
+    totals: dict[str, int] = {}
+    per_core: list[dict[str, int]] = []
+
+    with Path("/proc/stat").open("r", encoding="utf-8") as handle:
+        for line in handle:
+            if not line.startswith("cpu"):
+                break
+
+            parts = line.split()
+            if len(parts) < 8:
+                continue
+
+            values = [int(item) for item in parts[1:]]
+            sample = {
+                "idle": values[3] + (values[4] if len(values) > 4 else 0),
+                "total": sum(values),
+            }
+
+            if parts[0] == "cpu":
+                totals = sample
+            else:
+                per_core.append(sample)
+
+    return totals, per_core
+
+
+def cpu_percent(current: dict[str, int], previous: dict[str, int]) -> float:
+    delta_total = current["total"] - previous["total"]
+    delta_idle = current["idle"] - previous["idle"]
+    if delta_total <= 0:
+        return 0.0
+    busy = delta_total - delta_idle
+    return round(max(0.0, min(100.0, (busy / delta_total) * 100)), 1)
+
+
+def average_cpu_frequency_mhz() -> float | None:
+    cpuinfo_path = Path("/proc/cpuinfo")
+    if not cpuinfo_path.exists():
+        return None
+
+    frequencies: list[float] = []
+    with cpuinfo_path.open("r", encoding="utf-8") as handle:
+        for line in handle:
+            if not line.lower().startswith("cpu mhz"):
+                continue
+            _, value = line.split(":", 1)
+            try:
+                frequencies.append(float(value.strip()))
+            except ValueError:
+                continue
+
+    if not frequencies:
+        return None
+    return round(sum(frequencies) / len(frequencies), 1)
+
+
+def read_cpu_governor() -> dict[str, Any]:
+    """Read CPU governor information from sysfs."""
+    result = {
+        "current": None,
+        "available": [],
+    }
+    sys_cpu_path = Path("/sys/devices/system/cpu")
+    if not sys_cpu_path.exists():
+        return result
+
+    # Try to read from cpu0 first (representative for most systems)
+    governor_path = sys_cpu_path / "cpu0" / "cpufreq" / "scaling_governor"
+    if governor_path.exists():
+        try:
+            result["current"] = governor_path.read_text(encoding="utf-8").strip()
+        except OSError:
+            pass
+
+    # Read available governors
+    available_path = sys_cpu_path / "cpu0" / "cpufreq" / "scaling_available_governors"
+    if available_path.exists():
+        try:
+            available_text = available_path.read_text(encoding="utf-8").strip()
+            if available_text:
+                result["available"] = available_text.split()
+        except OSError:
+            pass
+
+    return result
+
+
+def read_cpu_frequency_range() -> dict[str, Any]:
+    """Read CPU frequency range (min/max) from sysfs."""
+    result = {
+        "minMHz": None,
+        "maxMHz": None,
+    }
+    sys_cpu_path = Path("/sys/devices/system/cpu")
+    if not sys_cpu_path.exists():
+        return result
+
+    # Read min frequency
+    min_path = sys_cpu_path / "cpu0" / "cpufreq" / "scaling_min_freq"
+    if min_path.exists():
+        try:
+            min_khz = int(min_path.read_text(encoding="utf-8").strip())
+            result["minMHz"] = round(min_khz / 1000, 1)
+        except (OSError, ValueError):
+            pass
+
+    # Read max frequency
+    max_path = sys_cpu_path / "cpu0" / "cpufreq" / "scaling_max_freq"
+    if max_path.exists():
+        try:
+            max_khz = int(max_path.read_text(encoding="utf-8").strip())
+            result["maxMHz"] = round(max_khz / 1000, 1)
+        except (OSError, ValueError):
+            pass
+
+    return result
+
+
+def collect_power_metrics() -> dict[str, Any]:
+    """Collect power/battery state from /sys/class/power_supply."""
+    power_supply_path = Path("/sys/class/power_supply")
+    if not power_supply_path.exists():
+        return {
+            "available": False,
+            "summary": "Power supply information unavailable",
+            "sources": [],
+        }
+
+    sources: list[dict[str, Any]] = []
+    has_battery = False
+
+    try:
+        for entry in power_supply_path.iterdir():
+            if not entry.is_dir():
+                continue
+
+            # Skip non-power entries
+            try:
+                entry_type = (entry / "type").read_text(encoding="utf-8").strip()
+            except OSError:
+                continue
+
+            if entry_type not in {"Battery", "Mains", "USB"}:
+                continue
+
+            source: dict[str, Any] = {
+                "name": entry.name,
+                "type": entry_type,
+                "status": "unknown",
+                "present": False,
+                "scope": "unknown",
+            }
+
+            # Read present status
+            try:
+                present_text = (entry / "present").read_text(encoding="utf-8").strip()
+                source["present"] = present_text == "1"
+            except OSError:
+                pass
+
+            if not source["present"]:
+                continue
+
+            # Read scope (System or Device) - helps filter peripheral batteries
+            try:
+                scope_text = (entry / "scope").read_text(encoding="utf-8").strip()
+                source["scope"] = scope_text
+            except OSError:
+                pass
+
+            # Read status
+            try:
+                source["status"] = (entry / "status").read_text(encoding="utf-8").strip()
+            except OSError:
+                pass
+
+            # Read capacity (battery percentage)
+            if entry_type == "Battery":
+                has_battery = True
+                try:
+                    capacity_text = (entry / "capacity").read_text(encoding="utf-8").strip()
+                    source["capacity"] = int(capacity_text)
+                except (OSError, ValueError):
+                    pass
+
+                # Try to read charge percent if capacity not available
+                if "capacity" not in source:
+                    try:
+                        charge_text = (entry / "charge_now").read_text(encoding="utf-8").strip()
+                        charge_full_text = (entry / "charge_full").read_text(encoding="utf-8").strip()
+                        if charge_text and charge_full_text:
+                            charge_now = int(charge_text)
+                            charge_full = int(charge_full_text)
+                            if charge_full > 0:
+                                source["capacity"] = round((charge_now / charge_full) * 100)
+                    except (OSError, ValueError):
+                        pass
+
+            # Read power now (current power draw in microwatts)
+            try:
+                power_text = (entry / "power_now").read_text(encoding="utf-8").strip()
+                source["powerUw"] = int(power_text)
+            except (OSError, ValueError):
+                try:
+                    # Try current_now as alternative
+                    current_text = (entry / "current_now").read_text(encoding="utf-8").strip()
+                    voltage_text = (entry / "voltage_now").read_text(encoding="utf-8").strip()
+                    if current_text and voltage_text:
+                        source["powerUw"] = int(current_text) * int(voltage_text) // 1000000
+                except (OSError, ValueError):
+                    pass
+
+            sources.append(source)
+
+    except OSError:
+        pass
+
+    # Filter out device-scoped batteries when system-scoped sources exist
+    # Peripheral batteries (headset, mouse, etc.) should not be treated as host power
+    system_sources = [s for s in sources if s.get("scope") == "System"]
+    mains_sources = [s for s in sources if s.get("type") == "Mains"]
+    usb_sources = [s for s in sources if s.get("type") == "USB"]
+
+    # Prefer system-scoped sources; fall back to mains/usb; ignore device-scoped
+    if system_sources:
+        sources = system_sources
+    elif mains_sources or usb_sources:
+        sources = mains_sources + usb_sources
+    else:
+        # Only device-scoped batteries exist - treat as unavailable
+        device_only_sources = [s for s in sources if s.get("scope") == "Device"]
+        if device_only_sources:
+            return {
+                "available": False,
+                "summary": "Power supply information unavailable",
+                "sources": [],
+            }
+
+    # Build summary
+    if not sources:
+        return {
+            "available": False,
+            "summary": "No power sources detected",
+            "sources": [],
+        }
+
+    # Determine overall status
+    if has_battery:
+        battery = next((s for s in sources if s["type"] == "Battery"), None)
+        if battery:
+            status = battery.get("status", "unknown")
+            capacity = battery.get("capacity")
+            if status in {"Charging", "Full"}:
+                summary = "On AC power"
+            elif status == "Discharging" and capacity is not None:
+                summary = f"On battery ({capacity}%)"
+            elif status == "Full":
+                summary = "Battery full"
+            else:
+                summary = f"Battery: {status}"
+        else:
+            summary = "Power available"
+    else:
+        ac_sources = [s for s in sources if s["type"] == "Mains"]
+        if ac_sources:
+            summary = "AC power connected"
+        else:
+            summary = "Power source detected"
+
+    return {
+        "available": True,
+        "summary": summary,
+        "sources": sources,
+    }
+
+
+# Storage health cache for expensive health probes
+_storage_health_cache: dict[str, dict[str, Any]] = {}
+_storage_health_cache_time: int = 0
+STORAGE_HEALTH_CACHE_TTL_SECONDS = 300  # 5 minutes
+
+
+def read_storage_health(device_name: str) -> dict[str, Any]:
+    """Read SMART/health information for any disk type using JSON smartctl.
+
+    Parses JSON output even when smartctl returns non-zero exit code (e.g., permission denied).
+    Includes a 'reason' field to surface meaningful context for both available and unavailable cases.
+    """
+    result = {
+        "available": False,
+        "health": "unknown",
+        "temperature": None,
+        "percentageUsed": None,
+        "criticalWarning": 0,
+        "reason": "",
+    }
+
+    device_path = Path(f"/dev/{device_name}")
+    if not device_path.exists():
+        result["reason"] = "Device not found"
+        return result
+
+    smartctl_path = shutil.which("smartctl")
+    if not smartctl_path:
+        result["reason"] = "smartctl tool unavailable"
+        return result
+
+    process = run_process([smartctl_path, "-j", "-H", "-l", "health", f"/dev/{device_name}"])
+    if not process:
+        result["reason"] = "Failed to execute smartctl"
+        return result
+
+    # Parse JSON output even if exit code is non-zero (e.g., permission denied but JSON is returned)
+    stdout = process.stdout or ""
+    if not stdout.strip():
+        result["reason"] = "No output from smartctl"
+        return result
+
+    try:
+        data = json.loads(stdout)
+    except (json.JSONDecodeError, ValueError):
+        result["reason"] = "Failed to parse smartctl JSON output"
+        return result
+
+    if not isinstance(data, dict):
+        result["reason"] = "Invalid smartctl JSON structure"
+        return result
+
+    # Check for permission denied or access errors in the JSON response
+    error_msg = data.get("error", {})
+    if isinstance(error_msg, dict):
+        error_string = str(error_msg.get("string", "")).lower()
+        if "permission" in error_string or "denied" in error_string:
+            result["reason"] = "Permission denied - root access required for SMART data"
+            return result
+        if "failed" in error_string or "error" in error_string:
+            result["reason"] = f"SMART access error: {error_msg.get('string', 'Unknown error')}"
+            return result
+
+    smart_cap = data.get("smart_capability", {})
+    if smart_cap == "Unkown":
+        result["reason"] = "SMART capability unknown for this device"
+        return result
+
+    power_on_hours = data.get("power_on_hours", {})
+    if isinstance(power_on_hours, dict):
+        power_on_hours = power_on_hours.get("value")
+
+    nvme_smart = data.get("nvme_smart_health", {})
+    if isinstance(nvme_smart, dict):
+        result["available"] = True
+        result["reason"] = "NVMe SMART data available"
+
+        critical_warning = nvme_smart.get("critical_warning")
+        if isinstance(critical_warning, (int, float)):
+            result["criticalWarning"] = int(critical_warning)
+
+        temperature = nvme_smart.get("temperature")
+        if isinstance(temperature, (int, float)):
+            result["temperature"] = int(temperature)
+
+        percentage_used = nvme_smart.get("percentage_used")
+        if isinstance(percentage_used, (int, float)):
+            result["percentageUsed"] = int(percentage_used)
+
+        power_on_hours = nvme_smart.get("power_on_hours")
+        if isinstance(power_on_hours, (int, float)):
+            result["powerOnHours"] = int(power_on_hours)
+
+    else:
+        ata_smart = data.get("ata_smart_data", {})
+        if isinstance(ata_smart, dict):
+            result["available"] = True
+            result["reason"] = "ATA SMART data available"
+
+    overall = data.get("smart_status", {})
+    if isinstance(overall, dict):
+        passed = overall.get("passed")
+        if passed is True:
+            result["health"] = "healthy"
+        elif passed is False:
+            result["health"] = "failed"
+
+    if not result["available"]:
+        health_str = data.get("health_status") or data.get("smart_status", {}).get("string", "")
+        if "OK" in health_str or "PASSED" in health_str:
+            result["available"] = True
+            result["health"] = "healthy"
+            result["reason"] = "Device health OK"
+        elif "FAILED" in health_str:
+            result["available"] = True
+            result["health"] = "failed"
+            result["reason"] = "Device health check failed"
+
+    # If still unavailable but we got JSON, provide a generic reason
+    if not result["available"]:
+        result["reason"] = "SMART data not available for this device"
+
+    return result
+
+
+def enrich_disk_with_health(disk: dict[str, Any]) -> dict[str, Any]:
+    """Add health information to a disk entry."""
+    enriched = dict(disk)
+
+    device = disk.get("device", "")
+    if not device:
+        enriched["health"] = {"available": False, "status": "unknown", "reason": "No device specified"}
+        return enriched
+
+    device_name = device.lstrip("/dev/")
+
+    whole_disk_name = normalize_partition_to_whole_disk(device_name)
+
+    global _storage_health_cache, _storage_health_cache_time
+    now = int(time.time())
+
+    if whole_disk_name in _storage_health_cache:
+        cached = _storage_health_cache[whole_disk_name]
+        cached_time = cached.get("_cachedAt", 0)
+        if now - cached_time < STORAGE_HEALTH_CACHE_TTL_SECONDS:
+            enriched["health"] = cached
+            return enriched
+
+    health = read_storage_health(whole_disk_name)
+
+    if not health.get("available"):
+        health = {"available": False, "status": "unavailable", "reason": health.get("reason", "SMART data unavailable")}
+
+    health["_cachedAt"] = now
+    _storage_health_cache[whole_disk_name] = health
+
+    enriched["health"] = health
+    return enriched
+
+
+def collect_cpu_metrics() -> dict[str, Any]:
+    global _cpu_snapshot
+
+    overall, per_core = read_proc_stat()
+    now = time.time()
+    with CPU_LOCK:
+        previous = _cpu_snapshot
+        _cpu_snapshot = {
+            "timestamp": now,
+            "overall": overall,
+            "perCore": per_core,
+        }
+
+    if not previous:
+        total_percent = 0.0
+        per_core_percent = [0.0 for _ in per_core]
+    else:
+        total_percent = cpu_percent(overall, previous["overall"])
+        per_core_percent = [
+            cpu_percent(current, prior)
+            for current, prior in zip(per_core, previous["perCore"])
+        ]
+
+    avg_freq = average_cpu_frequency_mhz()
+    governor = read_cpu_governor()
+    freq_range = read_cpu_frequency_range()
+
+    return {
+        "totalPercent": total_percent,
+        "perCorePercent": per_core_percent,
+        "frequencyMHz": avg_freq,
+        "sampleAgeSeconds": round(max(0.0, time.time() - now), 3),
+        "governor": governor.get("current"),
+        "availableGovernors": governor.get("available", []),
+        "frequencyRange": freq_range,
+    }
+
+
+def classify_interface(name: str) -> str:
+    if name.startswith(("wg", "tun")):
+        return "vpn"
+    if name.startswith(("docker", "br-", "veth")):
+        return "container"
+    if name.startswith(("virbr", "vmnet")):
+        return "virtual"
+    if name.startswith(("wl", "wlan")):
+        return "wireless"
+    return "physical"
+
+
+def read_network_interfaces() -> dict[str, dict[str, int]]:
+    path = Path("/proc/net/dev")
+    if not path.exists():
+        return {}
+
+    interfaces: dict[str, dict[str, int]] = {}
+    with path.open("r", encoding="utf-8") as handle:
+        for line in handle.readlines()[2:]:
+            if ":" not in line:
+                continue
+            name, payload = line.split(":", 1)
+            interface = name.strip()
+            if interface == "lo":
+                continue
+
+            values = payload.split()
+            if len(values) < 16:
+                continue
+
+            interfaces[interface] = {
+                "rxBytes": int(values[0]),
+                "txBytes": int(values[8]),
+            }
+
+    return interfaces
+
+
+def collect_network_metrics() -> list[dict[str, Any]]:
+    global _network_snapshot
+
+    snapshot = read_network_interfaces()
+    now = time.time()
+    with NETWORK_LOCK:
+        previous = _network_snapshot
+        _network_snapshot = {
+            "timestamp": now,
+            "interfaces": snapshot,
+        }
+
+    interfaces: list[dict[str, Any]] = []
+    previous_map = previous["interfaces"] if previous else {}
+    elapsed = max(now - previous["timestamp"], 0.001) if previous else 0.0
+
+    for name, counters in sorted(snapshot.items()):
+        previous_counters = previous_map.get(name)
+        if previous_counters and elapsed > 0:
+            rx_rate = max(0.0, (counters["rxBytes"] - previous_counters["rxBytes"]) / elapsed)
+            tx_rate = max(0.0, (counters["txBytes"] - previous_counters["txBytes"]) / elapsed)
+        else:
+            rx_rate = 0.0
+            tx_rate = 0.0
+
+        interfaces.append(
+            {
+                "name": name,
+                "type": classify_interface(name),
+                "rxBytes": counters["rxBytes"],
+                "txBytes": counters["txBytes"],
+                "rxBytesPerSecond": round(rx_rate, 1),
+                "txBytesPerSecond": round(tx_rate, 1),
+                "active": rx_rate > 1 or tx_rate > 1,
+            }
+        )
+
+    return interfaces
+
+
+def notify_alert(summary: str, body: str, urgency: str) -> None:
+    run_process(["notify-send", "-u", urgency, summary, body])
+
+
+def run_process(command: list[str], env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str] | None:
+    try:
+        return subprocess.run(command, text=True, capture_output=True, check=False, env=env)
+    except FileNotFoundError:
+        return None
+
+
+def run_command(command: list[str], env: dict[str, str] | None = None) -> str | None:
+    process = run_process(command, env=env)
+    if not process or process.returncode != 0:
+        return None
+    return process.stdout
+
+
+def run_json(command: list[str]) -> dict[str, Any] | None:
+    output = run_command(command)
+    if not output:
+        return None
+
+    try:
+        parsed = json.loads(output)
+    except json.JSONDecodeError:
+        return None
+
+    if isinstance(parsed, dict):
+        return parsed
+
+    return None
+
+
+def read_proc_meminfo() -> dict[str, int]:
+    info: dict[str, int] = {}
+    with Path("/proc/meminfo").open("r", encoding="utf-8") as handle:
+        for line in handle:
+            key, value = line.split(":", 1)
+            number = value.strip().split()[0]
+            info[key] = int(number) * 1024
+    return info
+
+
+def parse_proc_status_text(text: str) -> dict[str, str]:
+    fields: dict[str, str] = {}
+    for line in text.splitlines():
+        if ":" not in line:
+            continue
+        key, value = line.split(":", 1)
+        fields[key.strip()] = value.strip()
+    return fields
+
+
+def parse_kib_field(value: str | None) -> int:
+    if not value:
+        return 0
+    number = value.split()[0]
+    try:
+        return int(number) * 1024
+    except ValueError:
+        return 0
+
+
+def parse_proc_uid(value: str | None) -> int | None:
+    if not value:
+        return None
+    token = str(value).split()[0]
+    try:
+        return int(token)
+    except ValueError:
+        return None
+
+
+def username_for_uid(uid: int | None) -> str:
+    if uid is None:
+        return "unknown"
+    try:
+        return pwd.getpwuid(uid).pw_name
+    except KeyError:
+        return str(uid)
+
+
+def normalize_process_name(name: str | None) -> str:
+    return os.path.basename(str(name or "").strip()).lower()
+
+
+def read_proc_link(path: Path) -> str:
+    try:
+        return os.readlink(path)
+    except OSError:
+        return ""
+
+
+def read_process_cmdline(process_dir: Path, fallback: str) -> str:
+    try:
+        raw = (process_dir / "cmdline").read_bytes()
+    except OSError:
+        return fallback
+
+    parts = [part for part in raw.decode("utf-8", errors="replace").split("\x00") if part]
+    return " ".join(parts) if parts else fallback
+
+
+def build_process_safety_record(pid: int, process_name: str, owner_uid: int | None, current_uid: int | None = None) -> dict[str, Any]:
+    current_uid = os.getuid() if current_uid is None else int(current_uid)
+    normalized_name = normalize_process_name(process_name)
+    reasons: list[str] = []
+
+    if pid <= 1:
+        reasons.append("core system PID is protected")
+    if owner_uid is None:
+        reasons.append("process owner could not be verified")
+    elif owner_uid == 0:
+        reasons.append("root-owned system process is protected")
+    elif owner_uid != current_uid:
+        reasons.append("process is not owned by the current dashboard user")
+
+    if normalized_name in PROTECTED_PROCESS_NAMES:
+        reasons.append(f"protected process name: {process_name}")
+
+    return {
+        "allowed": not reasons,
+        "currentUid": current_uid,
+        "ownerUid": owner_uid,
+        "ownerMatchesCurrentUser": owner_uid == current_uid if owner_uid is not None else False,
+        "protectedName": normalized_name in PROTECTED_PROCESS_NAMES,
+        "reasons": reasons,
+        "summary": "Eligible for a local priority decrease only." if not reasons else "; ".join(reasons),
+    }
+
+
+def collect_gpu_process_summary() -> dict[int, dict[str, Any]]:
+    gpu_metrics, _, _ = collect_gpu_metrics()
+    gpu_processes, _ = collect_gpu_process_metrics(gpu_metrics)
+    return build_gpu_process_summary_by_pid(gpu_processes)
+
+
+def collect_process_detail(
+    pid: int,
+    gpu_by_pid: dict[int, dict[str, Any]] | None = None,
+    proc_root: Path = PROC_ROOT,
+    current_uid: int | None = None,
+) -> dict[str, Any]:
+    try:
+        pid_value = int(pid)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("PID must be a positive integer.") from exc
+
+    if pid_value <= 0:
+        raise ValueError("PID must be a positive integer.")
+
+    process_dir = proc_root / str(pid_value)
+    if not process_dir.is_dir():
+        raise ValueError(f"Process {pid_value} is no longer available.")
+
+    try:
+        fields = parse_proc_status_text((process_dir / "status").read_text(encoding="utf-8"))
+    except OSError as exc:
+        raise ValueError(f"Process {pid_value} could not be inspected: {exc.strerror or exc}.") from exc
+
+    if not fields:
+        raise ValueError(f"Process {pid_value} did not expose a readable status block.")
+
+    owner_uid = parse_proc_uid(fields.get("Uid"))
+    command = fields.get("Name") or "unknown"
+    command_line = read_process_cmdline(process_dir, command)
+    gpu_process = (gpu_by_pid or {}).get(pid_value, {})
+    try:
+        nice_value = os.getpriority(os.PRIO_PROCESS, pid_value)
+    except OSError:
+        nice_value = None
+
+    safety = build_process_safety_record(pid_value, command, owner_uid, current_uid=current_uid)
+    next_nice = min(19, (nice_value if isinstance(nice_value, int) else 19) + DEFAULT_NICE_INCREASE)
+
+    return {
+        "pid": pid_value,
+        "command": command,
+        "commandLine": command_line,
+        "state": fields.get("State", "unknown"),
+        "owner": username_for_uid(owner_uid),
+        "ownerUid": owner_uid,
+        "parentPid": clamp_int(fields.get("PPid"), 0, 2**31 - 1, 0),
+        "threads": clamp_int(fields.get("Threads"), 0, 2**31 - 1, 0),
+        "rss": parse_kib_field(fields.get("VmRSS")),
+        "swap": parse_kib_field(fields.get("VmSwap")),
+        "virtualMemory": parse_kib_field(fields.get("VmSize")),
+        "nice": nice_value,
+        "cwd": read_proc_link(process_dir / "cwd"),
+        "exe": read_proc_link(process_dir / "exe"),
+        "gpuMemoryMiB": int(gpu_process.get("usedMemoryMiB", 0) or 0),
+        "gpuName": str(gpu_process.get("gpuName") or ""),
+        "safety": safety,
+        "safeAction": {
+            "action": SAFE_PROCESS_ACTION,
+            "label": f"Lower priority (+{DEFAULT_NICE_INCREASE} nice)",
+            "allowed": safety["allowed"] and isinstance(nice_value, int) and nice_value < 19,
+            "increaseBy": DEFAULT_NICE_INCREASE,
+            "currentNice": nice_value,
+            "nextNice": next_nice,
+            "maxNice": 19,
+            "summary": "Only lowers scheduling priority by increasing nice. Never raises priority, never kills the process."
+            if safety["allowed"]
+            else safety["summary"],
+        },
+    }
+
+
+def validate_process_priority_action(payload: dict[str, Any]) -> tuple[int, int]:
+    action = str(payload.get("action") or "").strip().lower()
+    if action != SAFE_PROCESS_ACTION:
+        raise ValueError(f"Only the safe '{SAFE_PROCESS_ACTION}' action is available in this wave.")
+
+    try:
+        pid = int(payload.get("pid"))
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Process action requires a valid numeric PID.") from exc
+
+    if pid <= 0:
+        raise ValueError("Process action requires a valid numeric PID.")
+
+    try:
+        increase_by = int(payload.get("increaseBy", DEFAULT_NICE_INCREASE))
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Priority decrease amount must be a whole number.") from exc
+
+    if increase_by < 1 or increase_by > MAX_NICE_INCREASE:
+        raise ValueError(f"Priority decrease amount must be between 1 and {MAX_NICE_INCREASE} nice levels.")
+
+    return pid, increase_by
+
+
+def handle_process_priority_action(
+    payload: dict[str, Any],
+    proc_root: Path = PROC_ROOT,
+    current_uid: int | None = None,
+) -> tuple[bool, HTTPStatus, dict[str, Any]]:
+    try:
+        pid, increase_by = validate_process_priority_action(payload)
+    except ValueError as exc:
+        return False, HTTPStatus.BAD_REQUEST, {"ok": False, "message": str(exc)}
+
+    gpu_by_pid = collect_gpu_process_summary()
+    try:
+        process = collect_process_detail(pid, gpu_by_pid=gpu_by_pid, proc_root=proc_root, current_uid=current_uid)
+    except ValueError as exc:
+        return False, HTTPStatus.NOT_FOUND, {"ok": False, "message": str(exc)}
+
+    safety = process["safety"]
+    if not safety["allowed"]:
+        message = f"Safe intervention blocked for PID {pid}: {safety['summary']}."
+        append_audit_log(
+            "user",
+            "process_priority_adjust",
+            "blocked",
+            message,
+            {"pid": pid, "action": SAFE_PROCESS_ACTION, "reasons": safety["reasons"]},
+        )
+        return False, HTTPStatus.FORBIDDEN, {"ok": False, "message": message, "process": process}
+
+    current_nice = process.get("nice")
+    if not isinstance(current_nice, int):
+        message = f"Process {pid} does not expose a writable nice value."
+        append_audit_log("user", "process_priority_adjust", "failure", message, {"pid": pid, "action": SAFE_PROCESS_ACTION})
+        return False, HTTPStatus.CONFLICT, {"ok": False, "message": message, "process": process}
+
+    target_nice = min(19, current_nice + increase_by)
+    if target_nice <= current_nice:
+        message = f"Process {pid} is already at the lowest supported priority (nice {current_nice})."
+        append_audit_log(
+            "user",
+            "process_priority_adjust",
+            "noop",
+            message,
+            {"pid": pid, "action": SAFE_PROCESS_ACTION, "nice": current_nice},
+        )
+        return False, HTTPStatus.CONFLICT, {"ok": False, "message": message, "process": process}
+
+    try:
+        os.setpriority(os.PRIO_PROCESS, pid, target_nice)
+    except ProcessLookupError:
+        message = f"Process {pid} exited before the safe priority change could be applied."
+        append_audit_log("user", "process_priority_adjust", "failure", message, {"pid": pid, "action": SAFE_PROCESS_ACTION})
+        record_runtime_alert(
+            "process_safe_action_failure",
+            "warning",
+            message,
+            recovery_message="Safe process intervention path recovered.",
+        )
+        return False, HTTPStatus.NOT_FOUND, {"ok": False, "message": message}
+    except PermissionError:
+        message = f"Permission denied while lowering priority for PID {pid}."
+        append_audit_log("user", "process_priority_adjust", "failure", message, {"pid": pid, "action": SAFE_PROCESS_ACTION})
+        record_runtime_alert(
+            "process_safe_action_failure",
+            "warning",
+            message,
+            recovery_message="Safe process intervention path recovered.",
+        )
+        return False, HTTPStatus.FORBIDDEN, {"ok": False, "message": message, "process": process}
+    except OSError as exc:
+        message = f"Unable to lower priority for PID {pid}: {exc.strerror or exc}."
+        append_audit_log("user", "process_priority_adjust", "failure", message, {"pid": pid, "action": SAFE_PROCESS_ACTION})
+        record_runtime_alert(
+            "process_safe_action_failure",
+            "warning",
+            message,
+            recovery_message="Safe process intervention path recovered.",
+        )
+        return False, HTTPStatus.BAD_REQUEST, {"ok": False, "message": message, "process": process}
+
+    clear_runtime_alert("process_safe_action_failure", "Safe process intervention path recovered.")
+    updated_process = collect_process_detail(pid, gpu_by_pid=gpu_by_pid, proc_root=proc_root, current_uid=current_uid)
+    message = (
+        f"Lowered scheduling priority for {updated_process['command']} (PID {pid}) from nice {current_nice} "
+        f"to {updated_process.get('nice', target_nice)}. This is a local-only safe intervention."
+    )
+    append_audit_log(
+        "user",
+        "process_priority_adjust",
+        "success",
+        message,
+        {
+            "pid": pid,
+            "action": SAFE_PROCESS_ACTION,
+            "previousNice": current_nice,
+            "nice": updated_process.get("nice", target_nice),
+            "increaseBy": increase_by,
+        },
+    )
+    return True, HTTPStatus.OK, {"ok": True, "message": message, "process": updated_process}
+
+
+def validate_service_action_payload(payload: dict[str, Any]) -> tuple[str, str]:
+    """Validate service action payload against allowlist."""
+    service_id = str(payload.get("serviceId") or "").strip()
+    if not service_id:
+        raise ValueError("Service action requires a serviceId.")
+
+    if service_id not in SERVICE_ACTION_ALLOWLIST:
+        raise ValueError(f"Service {service_id} is not in the allowlist.")
+
+    action = str(payload.get("action") or "").strip().lower()
+    if not action:
+        raise ValueError("Service action requires an action.")
+
+    service_config = SERVICE_ACTION_ALLOWLIST[service_id]
+    allowed_actions = service_config.get("actions", [])
+    if action not in allowed_actions:
+        raise ValueError(f"Action {action} is not allowed for service {service_id}. Allowed: {allowed_actions}")
+
+    return service_id, action
+
+
+def handle_service_action(
+    payload: dict[str, Any],
+) -> tuple[bool, HTTPStatus, dict[str, Any]]:
+    """Handle safe service action (start/stop/restart user services only)."""
+    try:
+        service_id, action = validate_service_action_payload(payload)
+    except ValueError as exc:
+        return False, HTTPStatus.BAD_REQUEST, {"ok": False, "message": str(exc)}
+
+    service_config = SERVICE_ACTION_ALLOWLIST[service_id]
+    scope = service_config.get("scope", "user")
+    unit_name = service_config.get("unit", "")
+    audit_payload = {"serviceId": service_id, "action": action, "unit": unit_name, "scope": scope}
+
+    if scope != "user":
+        message = f"Service action blocked: only user-scope services are allowed in this wave."
+        append_audit_log(
+            "user",
+            "service_action",
+            "blocked",
+            message,
+            audit_payload,
+        )
+        return False, HTTPStatus.FORBIDDEN, {"ok": False, "message": message}
+
+    state = systemctl_user_show(unit_name, ["LoadState", "ActiveState", "SubState", "UnitFileState"])
+    if state.get("LoadState") in {"", "not-found"}:
+        message = f"Service action blocked: {unit_name} is not installed for this user session."
+        append_audit_log("user", "service_action", "blocked", message, audit_payload)
+        return False, HTTPStatus.CONFLICT, {"ok": False, "message": message}
+
+    command = ["systemctl", "--user", action, unit_name]
+    process = run_process(command)
+
+    if not process or process.returncode != 0:
+        error_text = (process.stderr or process.stdout).strip() if process else "systemctl is unavailable"
+        message = f"Service action failed for {service_id}: {error_text or f'Unable to {action} {unit_name}.'}"
+        append_audit_log("user", "service_action", "failure", message, audit_payload)
+        return False, HTTPStatus.INTERNAL_SERVER_ERROR, {"ok": False, "message": message}
+
+    message = f"Successfully executed {action} on {unit_name}."
+    append_audit_log("user", "service_action", "success", message, audit_payload)
+
+    config = load_config()
+    port_rows = collect_watched_ports(config)["watched"]
+    updated_services = collect_developer_services(port_rows)
+    updated_service = next((s for s in updated_services["services"] if s["id"] == service_id), None)
+
+    return True, HTTPStatus.OK, {
+        "ok": True,
+        "message": message,
+        "service": updated_service,
+        "developer": {"services": updated_services},
+    }
+
+
+def automation_rule_state_defaults() -> dict[str, Any]:
+    return {
+        "consecutiveHits": 0,
+        "lastTriggeredTs": 0,
+        "lastEvaluatedTs": 0,
+        "lastResult": "idle",
+        "lastMessage": "Automation is standing by.",
+        "lastGpuTemp": None,
+    }
+
+
+def evaluate_automation_rules(
+    config: dict[str, Any],
+    fan_control: dict[str, Any],
+    gpus: list[dict[str, Any]],
+    now: int | None = None,
+) -> bool:
+    timestamp = int(now if now is not None else time.time())
+    automation_config = config.get("automation", {}) if isinstance(config.get("automation"), dict) else {}
+    rule_config = automation_config.get("fanCurveSelfHeal", {}) if isinstance(automation_config.get("fanCurveSelfHeal"), dict) else {}
+    enabled = bool(rule_config.get("enabled", True))
+    cooldown_seconds = clamp_int(
+        rule_config.get("cooldownSeconds"),
+        AUTOMATION_MIN_COOLDOWN_SECONDS,
+        AUTOMATION_MAX_COOLDOWN_SECONDS,
+        DEFAULT_CONFIG["automation"]["fanCurveSelfHeal"]["cooldownSeconds"],
+    )
+    gpu_warning_gate = clamp_int(
+        config.get("alerts", {}).get("gpuTempWarning"),
+        1,
+        100,
+        DEFAULT_CONFIG["alerts"]["gpuTempWarning"],
+    )
+    primary_gpu_temp = max(
+        (int(gpu.get("temperature")) for gpu in gpus if isinstance(gpu.get("temperature"), (int, float))),
+        default=None,
+    )
+    curve_service = fan_control.get("curveService") if isinstance(fan_control.get("curveService"), dict) else {}
+    curve_mode = fan_control.get("mode") == "curve"
+    service_exists = bool(curve_service.get("exists"))
+    service_active = bool(curve_service.get("active"))
+    unhealthy = curve_mode and service_exists and not service_active and primary_gpu_temp is not None and primary_gpu_temp >= gpu_warning_gate
+    action_triggered = False
+
+    with AUTOMATION_LOCK:
+        state = _automation_rules_state.setdefault("fanCurveSelfHeal", automation_rule_state_defaults())
+        state["lastEvaluatedTs"] = timestamp
+        state["lastGpuTemp"] = primary_gpu_temp
+
+        cooldown_remaining = 0
+        if state["lastTriggeredTs"]:
+            cooldown_remaining = max(0, cooldown_seconds - (timestamp - int(state["lastTriggeredTs"])))
+
+        if not enabled:
+            state["consecutiveHits"] = 0
+            state["lastResult"] = "disabled"
+            state["lastMessage"] = "Fan-curve self-heal is disabled."
+            clear_runtime_alert("automation_fan_curve_self_heal", "Fan-curve self-heal is disabled.")
+            status = "disabled"
+        elif not curve_mode:
+            state["consecutiveHits"] = 0
+            state["lastResult"] = "idle"
+            state["lastMessage"] = "Curve mode is not selected; automation is standing by."
+            clear_runtime_alert("automation_fan_curve_self_heal", "Fan-curve self-heal path is standing by.")
+            status = "idle"
+        elif not service_exists:
+            state["consecutiveHits"] = 0
+            state["lastResult"] = "unavailable"
+            state["lastMessage"] = "Curve helper service is unavailable on this host."
+            record_runtime_alert(
+                "automation_fan_curve_self_heal",
+                "warning",
+                state["lastMessage"],
+                ttl_seconds=cooldown_seconds,
+                recovery_message="Fan-curve self-heal path recovered.",
+                now=timestamp,
+            )
+            status = "unavailable"
+        elif service_active:
+            state["consecutiveHits"] = 0
+            state["lastResult"] = "healthy"
+            state["lastMessage"] = "Curve helper is running normally."
+            clear_runtime_alert("automation_fan_curve_self_heal", "Fan-curve self-heal path recovered.")
+            status = "healthy"
+        elif primary_gpu_temp is None or primary_gpu_temp < gpu_warning_gate:
+            state["consecutiveHits"] = 0
+            state["lastResult"] = "watching"
+            if primary_gpu_temp is None:
+                state["lastMessage"] = "Curve helper is inactive, but GPU temperature is unavailable."
+            else:
+                state["lastMessage"] = (
+                    f"Curve helper is inactive, but GPU temperature {primary_gpu_temp}°C is below the {gpu_warning_gate}°C self-heal gate."
+                )
+            clear_runtime_alert("automation_fan_curve_self_heal", "Fan-curve self-heal path recovered.")
+            status = "watching"
+        else:
+            state["consecutiveHits"] = int(state.get("consecutiveHits", 0)) + 1
+            if cooldown_remaining > 0:
+                state["lastResult"] = "cooldown"
+                state["lastMessage"] = f"Waiting {cooldown_remaining}s before another self-heal attempt."
+                record_runtime_alert(
+                    "automation_fan_curve_self_heal",
+                    "warning",
+                    state["lastMessage"],
+                    ttl_seconds=cooldown_remaining,
+                    recovery_message="Fan-curve self-heal path recovered.",
+                    now=timestamp,
+                )
+                status = "cooldown"
+            elif state["consecutiveHits"] < AUTOMATION_FAN_CURVE_TRIGGER_SAMPLES:
+                state["lastResult"] = "watching"
+                state["lastMessage"] = (
+                    f"Detected {state['consecutiveHits']}/{AUTOMATION_FAN_CURVE_TRIGGER_SAMPLES} consecutive unhealthy fan-curve samples."
+                )
+                record_runtime_alert(
+                    "automation_fan_curve_self_heal",
+                    "warning",
+                    state["lastMessage"],
+                    ttl_seconds=cooldown_seconds,
+                    recovery_message="Fan-curve self-heal path recovered.",
+                    now=timestamp,
+                )
+                status = "watching"
+            else:
+                success, _, response = handle_service_action({"serviceId": "nvidia-fan-curve", "action": "restart"})
+                state["lastTriggeredTs"] = timestamp
+                state["consecutiveHits"] = 0
+                state["lastResult"] = "triggered" if success else "error"
+                state["lastMessage"] = response.get("message") or "Fan-curve self-heal attempted a restart."
+                action_triggered = success
+                record_runtime_alert(
+                    "automation_fan_curve_self_heal",
+                    "warning",
+                    state["lastMessage"],
+                    ttl_seconds=cooldown_seconds,
+                    recovery_message="Fan-curve self-heal path recovered.",
+                    now=timestamp,
+                )
+                status = "triggered" if success else "error"
+                cooldown_remaining = cooldown_seconds
+
+    return action_triggered
+
+
+def build_automation_payload(config: dict[str, Any], now: int | None = None) -> dict[str, Any]:
+    timestamp = int(now if now is not None else time.time())
+    automation_config = config.get("automation", {}) if isinstance(config.get("automation"), dict) else {}
+    rule_config = automation_config.get("fanCurveSelfHeal", {}) if isinstance(automation_config.get("fanCurveSelfHeal"), dict) else {}
+    enabled = bool(rule_config.get("enabled", True))
+    cooldown_seconds = clamp_int(
+        rule_config.get("cooldownSeconds"),
+        AUTOMATION_MIN_COOLDOWN_SECONDS,
+        AUTOMATION_MAX_COOLDOWN_SECONDS,
+        DEFAULT_CONFIG["automation"]["fanCurveSelfHeal"]["cooldownSeconds"],
+    )
+    gpu_warning_gate = clamp_int(
+        config.get("alerts", {}).get("gpuTempWarning"),
+        1,
+        100,
+        DEFAULT_CONFIG["alerts"]["gpuTempWarning"],
+    )
+
+    with AUTOMATION_LOCK:
+        state = _automation_rules_state.setdefault("fanCurveSelfHeal", automation_rule_state_defaults())
+        cooldown_remaining = 0
+        if state["lastTriggeredTs"]:
+            cooldown_remaining = max(0, cooldown_seconds - (timestamp - int(state["lastTriggeredTs"])))
+
+        status = str(state.get("lastResult") or ("disabled" if not enabled else "idle"))
+        last_message = str(state.get("lastMessage") or ("Automation is disabled." if not enabled else "Automation is standing by."))
+
+        rule_payload = {
+            "id": "fanCurveSelfHeal",
+            "label": "Fan-curve self-heal",
+            "enabled": enabled,
+            "status": status,
+            "consecutiveHits": int(state.get("consecutiveHits", 0)),
+            "triggerSamples": AUTOMATION_FAN_CURVE_TRIGGER_SAMPLES,
+            "cooldownSeconds": cooldown_seconds,
+            "cooldownRemainingSeconds": cooldown_remaining,
+            "lastTriggeredTs": int(state.get("lastTriggeredTs", 0) or 0),
+            "lastEvaluatedTs": int(state.get("lastEvaluatedTs", timestamp)),
+            "lastResult": status,
+            "lastMessage": last_message,
+            "lastGpuTemp": state.get("lastGpuTemp"),
+            "gpuWarningThreshold": gpu_warning_gate,
+            "serviceId": "nvidia-fan-curve",
+            "action": "restart",
+        }
+
+    summary = rule_payload["lastMessage"] if rule_payload["enabled"] else "Automation is disabled."
+    return {
+        "summary": summary,
+        "rules": [rule_payload],
+        "lastUpdatedTs": timestamp,
+    }
+
+
+def automation_loop() -> None:
+    global _automation_thread_started
+    with AUTOMATION_LOCK:
+        if _automation_thread_started:
+            return
+        _automation_thread_started = True
+
+    while True:
+        try:
+            config = load_config()
+            fan_control = query_nvidia_fan_control(config)
+            gpu_metrics, _, _ = collect_gpu_metrics()
+            evaluate_automation_rules(config, fan_control, gpu_metrics)
+        except Exception as exc:
+            record_runtime_alert(
+                "automation_engine_failure",
+                "warning",
+                f"Automation loop failed: {exc}",
+                ttl_seconds=AUTOMATION_EVALUATION_INTERVAL_SECONDS * 2,
+                recovery_message="Automation loop recovered.",
+            )
+        time.sleep(AUTOMATION_EVALUATION_INTERVAL_SECONDS)
+
+
+def read_uptime_seconds() -> float:
+    with Path("/proc/uptime").open("r", encoding="utf-8") as handle:
+        return float(handle.read().split()[0])
+
+
+def format_duration(seconds: float) -> str:
+    total = int(seconds)
+    days, remainder = divmod(total, 86400)
+    hours, remainder = divmod(remainder, 3600)
+    minutes, secs = divmod(remainder, 60)
+
+    parts: list[str] = []
+    if days:
+        parts.append(f"{days}d")
+    if days or hours:
+        parts.append(f"{hours}h")
+    if days or hours or minutes:
+        parts.append(f"{minutes}m")
+    parts.append(f"{secs}s")
+    return " ".join(parts)
+
+
+def format_bytes(value: float) -> str:
+    units = ["B", "KB", "MB", "GB", "TB", "PB"]
+    amount = float(value)
+    for unit in units:
+        if amount < 1024 or unit == units[-1]:
+            return f"{amount:.1f} {unit}"
+        amount /= 1024
+    return f"{amount:.1f} PB"
+
+
+def detect_port_owner(port: int) -> str | None:
+    output = run_command(["ss", "-ltnp"])
+    if not output:
+        return None
+
+    needle = f":{port}"
+    for line in output.splitlines():
+        if needle in line:
+            return line.strip()
+    return None
+
+
+def probe_tcp_port(host: str, port: int, timeout_seconds: float = 0.15) -> dict[str, Any]:
+    started = time.perf_counter()
+    try:
+        with socket.create_connection((host, port), timeout=timeout_seconds):
+            latency_ms = round((time.perf_counter() - started) * 1000, 1)
+            return {
+                "open": True,
+                "status": "open",
+                "latencyMs": latency_ms,
+                "error": "",
+            }
+    except OSError as exc:
+        error_text = getattr(exc, "strerror", "") or str(exc)
+        return {
+            "open": False,
+            "status": "closed",
+            "latencyMs": None,
+            "error": error_text,
+        }
+
+
+def parse_ping_latency_ms(text: str) -> float | None:
+    match = re.search(r"time[=<]([0-9]+(?:\.[0-9]+)?)\s*ms", text, flags=re.IGNORECASE)
+    if not match:
+        return None
+    try:
+        return round(float(match.group(1)), 2)
+    except ValueError:
+        return None
+
+
+def probe_ping_target(host: str, timeout_seconds: int = 1) -> dict[str, Any]:
+    command = ["ping", "-n", "-c", "1", "-W", str(timeout_seconds)]
+
+    try:
+        if ipaddress.ip_address(host).version == 6:
+            command.append("-6")
+    except ValueError:
+        pass
+
+    command.append(host)
+    started = time.perf_counter()
+    process = run_process(command)
+    elapsed_ms = round((time.perf_counter() - started) * 1000, 2)
+    if process is None:
+        return {
+            "reachable": False,
+            "status": "unavailable",
+            "latencyMs": None,
+            "error": "ping command is unavailable.",
+        }
+
+    output = f"{process.stdout}\n{process.stderr}".strip()
+    latency_ms = parse_ping_latency_ms(output)
+    if process.returncode == 0:
+        return {
+            "reachable": True,
+            "status": "reachable",
+            "latencyMs": latency_ms if latency_ms is not None else elapsed_ms,
+            "error": "",
+        }
+
+    error_text = next((line.strip() for line in output.splitlines() if line.strip()), "Ping failed.")
+    return {
+        "reachable": False,
+        "status": "unreachable",
+        "latencyMs": latency_ms,
+        "error": error_text,
+    }
+
+
+def ping_targets_cache_key(targets: list[dict[str, str]]) -> tuple[tuple[str, str], ...]:
+    return tuple((str(item.get("label") or ""), str(item.get("host") or "")) for item in targets)
+
+
+def build_ping_payload(config: dict[str, Any], now: int | None = None) -> dict[str, Any]:
+    global _ping_cache
+
+    timestamp = int(now if now is not None else time.time())
+    ping_config = config.get("ping", {}) if isinstance(config, dict) else {}
+    targets = normalize_ping_targets(ping_config.get("targets"))
+    cache_seconds = clamp_int(ping_config.get("cacheSeconds"), 10, 300, 30)
+    cache_key = ping_targets_cache_key(targets)
+
+    with PING_LOCK:
+        cached = dict(_ping_cache) if isinstance(_ping_cache, dict) else None
+        if (
+            cached
+            and cached.get("cacheKey") == cache_key
+            and timestamp < int(cached.get("nextRefreshAt") or 0)
+        ):
+            payload = copy.deepcopy(cached["payload"])
+            payload["cached"] = True
+            payload["cacheAgeSeconds"] = max(0, timestamp - int(payload.get("checkedAt") or timestamp))
+            return payload
+
+    ping_path = shutil.which("ping")
+    if not ping_path:
+        payload = {
+            "available": False,
+            "command": "",
+            "cached": False,
+            "checkedAt": timestamp,
+            "nextRefreshAt": timestamp + cache_seconds,
+            "cacheAgeSeconds": 0,
+            "cacheTtlSeconds": cache_seconds,
+            "targets": [
+                {
+                    "label": item["label"],
+                    "host": item["host"],
+                    "reachable": False,
+                    "status": "unavailable",
+                    "latencyMs": None,
+                    "detail": "ping command is unavailable.",
+                }
+                for item in targets
+            ],
+            "summary": {
+                "count": len(targets),
+                "reachable": 0,
+                "unreachable": 0,
+                "unknown": len(targets),
+                "status": "unavailable",
+            },
+        }
+    else:
+        rows: list[dict[str, Any]] = []
+        reachable_count = 0
+        unreachable_count = 0
+
+        for item in targets:
+            probe = probe_ping_target(item["host"])
+            if probe["reachable"]:
+                reachable_count += 1
+            elif probe["status"] == "unreachable":
+                unreachable_count += 1
+
+            rows.append(
+                {
+                    "label": item["label"],
+                    "host": item["host"],
+                    "reachable": probe["reachable"],
+                    "status": probe["status"],
+                    "latencyMs": probe["latencyMs"],
+                    "detail": probe["error"] or (
+                        f"Reply in {probe['latencyMs']} ms" if probe["latencyMs"] is not None else "Reply received"
+                    ),
+                }
+            )
+
+        unknown_count = max(0, len(rows) - reachable_count - unreachable_count)
+        status = "ok"
+        if reachable_count == 0 and rows:
+            status = "critical"
+        elif unreachable_count > 0:
+            status = "warning"
+
+        payload = {
+            "available": True,
+            "command": ping_path,
+            "cached": False,
+            "checkedAt": timestamp,
+            "nextRefreshAt": timestamp + cache_seconds,
+            "cacheAgeSeconds": 0,
+            "cacheTtlSeconds": cache_seconds,
+            "targets": rows,
+            "summary": {
+                "count": len(rows),
+                "reachable": reachable_count,
+                "unreachable": unreachable_count,
+                "unknown": unknown_count,
+                "status": status,
+            },
+        }
+
+    with PING_LOCK:
+        _ping_cache = {
+            "cacheKey": cache_key,
+            "nextRefreshAt": payload["nextRefreshAt"],
+            "payload": copy.deepcopy(payload),
+        }
+
+    return payload
+
+
+def collect_watched_ports(config: dict[str, Any]) -> dict[str, Any]:
+    watched_ports = normalize_watched_ports(config.get("developer", {}).get("watchedPorts"))
+    rows: list[dict[str, Any]] = []
+    open_count = 0
+
+    for item in watched_ports:
+        probe = probe_tcp_port(item["host"], item["port"])
+        if probe["open"]:
+            open_count += 1
+        rows.append(
+            {
+                "label": item["label"],
+                "host": item["host"],
+                "port": item["port"],
+                "target": f"{item['host']}:{item['port']}",
+                "open": probe["open"],
+                "status": probe["status"],
+                "latencyMs": probe["latencyMs"],
+                "detail": probe["error"] or (f"Listening in {probe['latencyMs']} ms" if probe["latencyMs"] is not None else "Listening"),
+            }
+        )
+
+    return {
+        "watched": rows,
+        "summary": {
+            "count": len(rows),
+            "open": open_count,
+            "closed": max(0, len(rows) - open_count),
+        },
+    }
+
+
+def nvidia_environment() -> dict[str, str]:
+    environment = os.environ.copy()
+    fallback_runtime_dir = Path(f"/run/user/{os.getuid()}")
+    runtime_dir = Path(environment.get("XDG_RUNTIME_DIR") or fallback_runtime_dir)
+    home_dir = Path.home()
+
+    try:
+        if not runtime_dir.exists() and fallback_runtime_dir.exists():
+            runtime_dir = fallback_runtime_dir
+    except OSError:
+        runtime_dir = fallback_runtime_dir
+
+    environment["XDG_RUNTIME_DIR"] = str(runtime_dir)
+    display_candidates = local_x11_display_candidates(environment)
+    current_display = str(environment.get("DISPLAY") or "").strip()
+    if current_display not in display_candidates:
+        environment["DISPLAY"] = display_candidates[0] if display_candidates else ":0"
+
+    current_wayland_display = str(environment.get("WAYLAND_DISPLAY") or "").strip()
+    if current_wayland_display:
+        try:
+            if not (runtime_dir / current_wayland_display).exists():
+                environment.pop("WAYLAND_DISPLAY", None)
+        except OSError:
+            environment.pop("WAYLAND_DISPLAY", None)
+
+    if not environment.get("WAYLAND_DISPLAY"):
+        try:
+            wayland_candidates = sorted(runtime_dir.glob("wayland-*"))
+        except OSError:
+            wayland_candidates = []
+        if wayland_candidates:
+            environment["WAYLAND_DISPLAY"] = wayland_candidates[0].name
+
+    current_xauthority = str(environment.get("XAUTHORITY") or "").strip()
+    if current_xauthority:
+        try:
+            if not Path(current_xauthority).exists():
+                environment.pop("XAUTHORITY", None)
+        except OSError:
+            environment.pop("XAUTHORITY", None)
+
+    if not environment.get("XAUTHORITY"):
+        xauthority_candidates: list[Path] = []
+        try:
+            xauthority_candidates.extend(sorted(runtime_dir.glob("xauth_*")))
+            xauthority_candidates.extend(sorted(runtime_dir.glob(".mutter-Xwaylandauth.*")))
+        except OSError:
+            pass
+        xauthority_candidates.append(home_dir / ".Xauthority")
+
+        for candidate in xauthority_candidates:
+            try:
+                if candidate.exists():
+                    environment["XAUTHORITY"] = str(candidate)
+                    break
+            except OSError:
+                continue
+
+    current_session_bus = str(environment.get("DBUS_SESSION_BUS_ADDRESS") or "").strip()
+    if current_session_bus:
+        bus_prefix = "unix:path="
+        if current_session_bus.startswith(bus_prefix):
+            bus_path = Path(current_session_bus[len(bus_prefix):])
+            try:
+                if not bus_path.exists():
+                    environment.pop("DBUS_SESSION_BUS_ADDRESS", None)
+            except OSError:
+                environment.pop("DBUS_SESSION_BUS_ADDRESS", None)
+        else:
+            environment.pop("DBUS_SESSION_BUS_ADDRESS", None)
+
+    if not environment.get("DBUS_SESSION_BUS_ADDRESS"):
+        session_bus = runtime_dir / "bus"
+        try:
+            if session_bus.exists():
+                environment["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path={session_bus}"
+        except OSError:
+            pass
+
+    if environment.get("XDG_SESSION_TYPE") not in {"wayland", "x11"}:
+        environment["XDG_SESSION_TYPE"] = "wayland" if environment.get("WAYLAND_DISPLAY") else "x11"
+
+    return environment
+
+
+def local_x11_display_candidates(environment: dict[str, str], x11_socket_dir: Path | None = None) -> list[str]:
+    socket_dir = x11_socket_dir or Path("/tmp/.X11-unix")
+    candidates: list[str] = []
+    seen: set[str] = set()
+
+    def add(value: str) -> None:
+        display = str(value or "").strip()
+        if not display or display in seen:
+            return
+        if not re.fullmatch(r":\d+(?:\.\d+)?", display):
+            return
+        seen.add(display)
+        candidates.append(display)
+
+    add(str(environment.get("DISPLAY") or ""))
+
+    try:
+        for entry in sorted(socket_dir.glob("X*")):
+            suffix = entry.name[1:]
+            if suffix.isdigit():
+                add(f":{suffix}")
+    except OSError:
+        pass
+
+    add(":0")
+    add(":1")
+    return candidates
+
+
+def xauthority_path_candidates(
+    environment: dict[str, str], runtime_dir: Path, home_dir: Path
+) -> list[Path]:
+    candidates: list[Path] = []
+    seen: set[str] = set()
+
+    def add(path: Path) -> None:
+        try:
+            if not path.exists():
+                return
+        except OSError:
+            return
+        normalized = str(path)
+        if normalized in seen:
+            return
+        seen.add(normalized)
+        candidates.append(path)
+
+    current_xauthority = str(environment.get("XAUTHORITY") or "").strip()
+    if current_xauthority:
+        add(Path(current_xauthority))
+
+    try:
+        for path in sorted(runtime_dir.glob("xauth_*")):
+            add(path)
+        for path in sorted(runtime_dir.glob(".mutter-Xwaylandauth.*")):
+            add(path)
+    except OSError:
+        pass
+
+    add(home_dir / ".Xauthority")
+    return candidates
+
+
+def nvidia_environment_variants(
+    base_environment: dict[str, str], runtime_dir: Path | None = None, home_dir: Path | None = None
+) -> list[dict[str, str]]:
+    resolved_runtime_dir = runtime_dir or Path(base_environment.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}")
+    resolved_home_dir = home_dir or Path.home()
+    display_candidates = local_x11_display_candidates(base_environment)
+    xauthority_candidates = xauthority_path_candidates(base_environment, resolved_runtime_dir, resolved_home_dir)
+
+    variants: list[dict[str, str]] = []
+    seen: set[tuple[str, str, str]] = set()
+
+    def add_variant(environment: dict[str, str]) -> None:
+        key = (
+            str(environment.get("DISPLAY") or ""),
+            str(environment.get("XAUTHORITY") or ""),
+            str(environment.get("DBUS_SESSION_BUS_ADDRESS") or ""),
+        )
+        if key in seen:
+            return
+        seen.add(key)
+        variants.append(environment)
+
+    add_variant(dict(base_environment))
+
+    for display in display_candidates:
+        variant = dict(base_environment)
+        variant["DISPLAY"] = display
+        add_variant(variant)
+
+    for display in display_candidates:
+        for xauthority_path in xauthority_candidates:
+            variant = dict(base_environment)
+            variant["DISPLAY"] = display
+            variant["XAUTHORITY"] = str(xauthority_path)
+            add_variant(variant)
+
+    return variants
+
+
+def run_nvidia_settings(arguments: list[str], use_sudo: bool = False) -> subprocess.CompletedProcess[str] | None:
+    command = ["nvidia-settings", *arguments]
+    if use_sudo:
+        command = ["sudo", "-n", *command]
+
+    base_environment = nvidia_environment()
+    last_process: subprocess.CompletedProcess[str] | None = None
+    for candidate_environment in nvidia_environment_variants(base_environment):
+        process = run_process(command, env=candidate_environment)
+        if process is None:
+            return None
+        if process.returncode == 0:
+            return process
+        last_process = process
+    return last_process
+
+
+def list_nvidia_fan_ids() -> list[int]:
+    process = run_nvidia_settings(["-q", "fans"])
+    if not process or process.returncode != 0:
+        return []
+
+    fan_ids = {int(match) for match in re.findall(r"\[fan:(\d+)\]", process.stdout)}
+    return sorted(fan_ids)
+
+
+def systemctl_show(service_name: str, properties: list[str], scope: str = "system") -> dict[str, str]:
+    command = ["systemctl"]
+    if scope == "user":
+        command.append("--user")
+    command.extend(["show", service_name])
+    for prop in properties:
+        command.extend(["-p", prop])
+
+    output = run_command(command)
+    if not output:
+        return {}
+
+    values: dict[str, str] = {}
+    for line in output.splitlines():
+        if "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        values[key] = value
+    return values
+
+
+def systemctl_user_show(service_name: str, properties: list[str]) -> dict[str, str]:
+    return systemctl_show(service_name, properties, scope="user")
+
+
+def read_only_service_status(service_definition: dict[str, Any], port_rows: list[dict[str, Any]]) -> dict[str, Any]:
+    matched_ports = [row for row in port_rows if row["port"] in service_definition.get("ports", [])]
+    port_open = any(row["open"] for row in matched_ports)
+    matched_unit: dict[str, Any] | None = None
+
+    for unit in service_definition.get("units", []):
+        state = systemctl_show(unit["name"], ["LoadState", "ActiveState", "SubState", "UnitFileState"], scope=unit["scope"])
+        if state.get("LoadState") not in {"", "not-found"}:
+            matched_unit = {
+                "name": unit["name"],
+                "scope": unit["scope"],
+                "state": state,
+            }
+            break
+
+    if matched_unit:
+        state = matched_unit["state"]
+        active = state.get("ActiveState") == "active"
+        status = "active" if active else state.get("ActiveState") or "inactive"
+        detail = state.get("SubState") or state.get("UnitFileState") or "unknown"
+        if port_open and not active:
+            detail = f"{detail} • port responding"
+        return {
+            "id": service_definition["id"],
+            "label": service_definition["label"],
+            "status": status,
+            "active": active,
+            "detected": True,
+            "scope": matched_unit["scope"],
+            "unit": matched_unit["name"],
+            "detail": detail,
+            "portOpen": port_open,
+            "ports": [row["target"] for row in matched_ports],
+        }
+
+    if port_open:
+        return {
+            "id": service_definition["id"],
+            "label": service_definition["label"],
+            "status": "listening",
+            "active": True,
+            "detected": True,
+            "scope": "port",
+            "unit": "-",
+            "detail": "No matching systemd unit detected, but a watched local port is responding.",
+            "portOpen": True,
+            "ports": [row["target"] for row in matched_ports],
+        }
+
+    return {
+        "id": service_definition["id"],
+        "label": service_definition["label"],
+        "status": "unknown",
+        "active": False,
+        "detected": False,
+        "scope": "-",
+        "unit": "-",
+        "detail": "No systemd unit or watched local port was detected.",
+        "portOpen": False,
+        "ports": [row["target"] for row in matched_ports],
+    }
+
+
+def collect_developer_services(port_rows: list[dict[str, Any]]) -> dict[str, Any]:
+    rows = [read_only_service_status(service_definition, port_rows) for service_definition in DEVELOPER_SERVICE_ALLOWLIST]
+    for row in rows:
+        service_id = row.get("id", "")
+        if service_id in SERVICE_ACTION_ALLOWLIST:
+            service_config = SERVICE_ACTION_ALLOWLIST[service_id]
+            allowed = (
+                service_config.get("scope") == "user"
+                and row.get("scope") == "user"
+                and row.get("unit") == service_config.get("unit")
+            )
+            row["safeAction"] = {
+                "allowed": allowed,
+                "actions": service_config.get("actions", []) if allowed else [],
+                "serviceId": service_id,
+                "label": service_config.get("label", "") if allowed else "",
+            }
+        else:
+            row["safeAction"] = {
+                "allowed": False,
+                "actions": [],
+                "serviceId": service_id,
+                "label": "",
+            }
+    active_count = sum(1 for row in rows if row["active"])
+    return {
+        "services": rows,
+        "summary": {
+            "count": len(rows),
+            "active": active_count,
+            "inactive": max(0, len(rows) - active_count),
+        },
+    }
+
+
+def fan_curve_service_state() -> dict[str, Any]:
+    state = systemctl_user_show(FAN_CURVE_SERVICE, ["LoadState", "ActiveState", "SubState", "UnitFileState"])
+    return {
+        "exists": state.get("LoadState") not in {"", "not-found"},
+        "active": state.get("ActiveState") == "active",
+        "subState": state.get("SubState", "unknown"),
+        "unitFileState": state.get("UnitFileState", "unknown"),
+    }
+
+
+def query_nvidia_fan_control(config: dict[str, Any] | None = None) -> dict[str, Any]:
+    config = config or load_config()
+    active_range = fan_speed_range(config)
+    fan_config = config.get("fan", {})
+    configured_profile = normalize_fan_profile(fan_config.get("profile"), fan_config.get("manualSpeed", 60))
+    fan_ids = list_nvidia_fan_ids()
+    if not fan_ids:
+        return {
+            "available": False,
+            "supported": False,
+            "reason": "No NVIDIA fan targets were detected.",
+            "fanIds": [],
+            "targets": [],
+            "writeAllowed": False,
+            "readOnly": True,
+            "readOnlyReason": "No NVIDIA fan targets were detected.",
+            "mode": "unavailable",
+            "curveService": fan_curve_service_state(),
+            "profile": configured_profile,
+            "profileLabel": fan_profile_label(configured_profile),
+            "availableProfiles": available_fan_profiles(),
+            "manualSpeed": fan_config.get("manualSpeed", 60),
+            "safeRange": {"min": GPU_FAN_SAFE_MIN_SPEED, "max": GPU_FAN_SAFE_MAX_SPEED},
+            "advancedRange": {"min": GPU_FAN_MIN_SPEED, "max": GPU_FAN_MAX_SPEED},
+            "speedRange": active_range,
+        }
+
+    control_state_output = run_nvidia_settings(["-q", "GPUFanControlState", "-t"])
+    manual_enabled = False
+    if control_state_output and control_state_output.returncode == 0:
+        manual_enabled = control_state_output.stdout.strip().splitlines()[0] == "1"
+
+    targets: list[dict[str, int]] = []
+    for fan_id in fan_ids:
+        target_output = run_nvidia_settings(["-q", f"[fan:{fan_id}]/GPUTargetFanSpeed", "-t"])
+        if not target_output or target_output.returncode != 0:
+            continue
+
+        try:
+            speed = int(target_output.stdout.strip().splitlines()[0])
+        except (IndexError, ValueError):
+            continue
+
+        targets.append({"id": fan_id, "targetSpeed": speed})
+
+    privileged_probe = run_nvidia_settings(["-q", "GPUFanControlState", "-t"], use_sudo=True)
+    write_allowed = bool(privileged_probe and privileged_probe.returncode == 0)
+    read_only_reason = ""
+    if not write_allowed:
+        if privileged_probe:
+            read_only_reason = (privileged_probe.stderr or privileged_probe.stdout).strip()
+        if not read_only_reason:
+            read_only_reason = "sudo -n nvidia-settings is not currently allowed for this session."
+    curve_state = fan_curve_service_state()
+
+    if curve_state["active"]:
+        mode = "curve"
+    elif manual_enabled:
+        mode = "manual"
+    else:
+        mode = "auto"
+
+    summary_target = max((item["targetSpeed"] for item in targets), default=None)
+    active_profile = "curve" if mode == "curve" else configured_profile
+
+    return {
+        "available": True,
+        "supported": True,
+        "reason": "",
+        "fanIds": fan_ids,
+        "targets": targets,
+        "summaryTarget": summary_target,
+        "manualEnabled": manual_enabled,
+        "writeAllowed": write_allowed,
+        "readOnly": not write_allowed,
+        "readOnlyReason": read_only_reason,
+        "mode": mode,
+        "curveService": curve_state,
+        "profile": active_profile,
+        "profileLabel": fan_profile_label(active_profile),
+        "availableProfiles": available_fan_profiles(),
+        "manualSpeed": fan_config.get("manualSpeed", 60),
+        "safeRange": {"min": GPU_FAN_SAFE_MIN_SPEED, "max": GPU_FAN_SAFE_MAX_SPEED},
+        "advancedRange": {"min": GPU_FAN_MIN_SPEED, "max": GPU_FAN_MAX_SPEED},
+        "speedRange": active_range,
+    }
+
+
+def set_curve_mode() -> tuple[bool, str]:
+    process = run_process(["systemctl", "--user", "start", FAN_CURVE_SERVICE])
+    if not process or process.returncode != 0:
+        error_text = (process.stderr or process.stdout).strip() if process else "systemctl is unavailable"
+        return False, error_text or "Unable to start fan curve service."
+    config = load_config()
+    config["fan"]["mode"] = "curve"
+    config["fan"]["profile"] = "curve"
+    save_config(config)
+    append_audit_log("user", "fan_mode_change", "success", "Switched fan control to curve mode.", {"mode": "curve"})
+    return True, "Curve mode enabled."
+
+
+def set_manual_fan_speed(speed: int, profile_name: str | None = None) -> tuple[bool, str]:
+    config = load_config()
+    active_range = fan_speed_range(config)
+    if not active_range["min"] <= speed <= active_range["max"]:
+        return False, f"Manual fan speed must be between {active_range['min']} and {active_range['max']}%."
+
+    fan_ids = list_nvidia_fan_ids()
+    if not fan_ids:
+        return False, "No NVIDIA fans were detected for manual control."
+
+    curve_was_active = fan_curve_service_state()["active"]
+    if curve_was_active:
+        stop_process = run_process(["systemctl", "--user", "stop", FAN_CURVE_SERVICE])
+        if not stop_process or stop_process.returncode != 0:
+            error_text = (stop_process.stderr or stop_process.stdout).strip() if stop_process else "systemctl is unavailable"
+            return False, error_text or "Unable to stop curve service before manual control."
+
+    assignments = ["-a", "[gpu:0]/GPUFanControlState=1"]
+    for fan_id in fan_ids:
+        assignments.extend(["-a", f"[fan:{fan_id}]/GPUTargetFanSpeed={speed}"])
+
+    process = run_nvidia_settings(assignments, use_sudo=True)
+    if not process or process.returncode != 0:
+        if curve_was_active:
+            run_process(["systemctl", "--user", "start", FAN_CURVE_SERVICE])
+        error_text = (process.stderr or process.stdout).strip() if process else "nvidia-settings is unavailable"
+        return False, error_text or "Unable to apply manual fan speed."
+
+    config["fan"]["mode"] = "manual"
+    config["fan"]["manualSpeed"] = speed
+    active_profile = normalize_fan_profile(profile_name, speed)
+    config["fan"]["profile"] = active_profile
+    save_config(config)
+
+    if profile_name:
+        message = f"Applied {fan_profile_label(active_profile)} fan profile at {speed}%."
+    else:
+        message = f"Manual GPU fan speed set to {speed}%."
+
+    append_audit_log(
+        "user",
+        "fan_mode_change",
+        "success",
+        message,
+        {"mode": "manual", "speed": speed, "profile": active_profile},
+    )
+    return True, message
+
+
+def handle_fan_control_action(action: str, payload: dict[str, Any]) -> tuple[bool, str]:
+    normalized = action.lower().strip()
+    if normalized == "curve":
+        return set_curve_mode()
+
+    if normalized == "profile":
+        profile_name = str(payload.get("profile", "")).strip().lower()
+        speed = FAN_PROFILE_SPEEDS.get(profile_name)
+        if speed is None:
+            return False, f"Unsupported fan profile: {profile_name or 'unknown'}."
+        return set_manual_fan_speed(speed, profile_name)
+
+    if normalized == "manual":
+        speed_value = payload.get("speed")
+        try:
+            speed = int(speed_value)
+        except (TypeError, ValueError):
+            return False, "Manual fan speed is missing or invalid."
+        return set_manual_fan_speed(speed)
+
+    return False, f"Unsupported fan control action: {action}."
+
+
+def collect_memory_metrics() -> dict[str, Any]:
+    info = read_proc_meminfo()
+    total = info.get("MemTotal", 0)
+    available = info.get("MemAvailable", 0)
+    used = max(total - available, 0)
+    cached = info.get("Cached", 0) + info.get("Buffers", 0) + info.get("SReclaimable", 0)
+    shared = info.get("Shmem", 0)
+
+    swap_total = info.get("SwapTotal", 0)
+    swap_free = info.get("SwapFree", 0)
+    swap_used = max(swap_total - swap_free, 0)
+
+    return {
+        "ram": {
+            "total": total,
+            "used": used,
+            "available": available,
+            "cached": cached,
+            "shared": shared,
+            "percent": round((used / total) * 100, 1) if total else 0,
+        },
+        "swap": {
+            "total": swap_total,
+            "used": swap_used,
+            "free": swap_free,
+            "percent": round((swap_used / swap_total) * 100, 1) if swap_total else 0,
+        },
+    }
+
+
+def load_mount_models() -> dict[str, dict[str, str]]:
+    lsblk = run_json(["lsblk", "-J", "-b", "-o", "NAME,SIZE,TYPE,FSTYPE,MOUNTPOINTS,MODEL"])
+    if not lsblk:
+        return {}
+
+    mapping: dict[str, dict[str, str]] = {}
+
+    def visit(device: dict[str, Any], parent_model: str | None = None) -> None:
+        current_model = (device.get("model") or parent_model or "").strip()
+        name = device.get("name", "")
+        mountpoints = device.get("mountpoints") or []
+        for mountpoint in mountpoints:
+            if mountpoint:
+                mapping[mountpoint] = {
+                    "device": f"/dev/{name}" if name else "",
+                    "model": current_model,
+                    "fstype": str(device.get("fstype") or ""),
+                }
+
+        for child in device.get("children") or []:
+            if isinstance(child, dict):
+                visit(child, current_model)
+
+    for device in lsblk.get("blockdevices", []):
+        if isinstance(device, dict):
+            visit(device)
+
+    return mapping
+
+
+def load_disk_device_models() -> dict[str, dict[str, str]]:
+    lsblk = run_json(["lsblk", "-J", "-b", "-o", "NAME,TYPE,MODEL"])
+    if not lsblk:
+        return {}
+
+    devices: dict[str, dict[str, str]] = {}
+    for device in lsblk.get("blockdevices", []):
+        if not isinstance(device, dict):
+            continue
+        if device.get("type") != "disk":
+            continue
+        name = str(device.get("name") or "").strip()
+        if not name:
+            continue
+        devices[name] = {
+            "model": str(device.get("model") or "").strip(),
+        }
+    return devices
+
+
+def should_show_mount(filesystem: str, mountpoint: str) -> bool:
+    if not filesystem.startswith("/dev/"):
+        return False
+
+    if mountpoint in {"/", "/boot/efi"}:
+        return True
+
+    if mountpoint.startswith("/run/media/"):
+        return True
+
+    return False
+
+
+def collect_disk_metrics() -> list[dict[str, Any]]:
+    output = run_command(["df", "-P", "-B1"])
+    if not output:
+        return []
+
+    mount_models = load_mount_models()
+    disks: list[dict[str, Any]] = []
+
+    for line in output.splitlines()[1:]:
+        columns = line.split(None, 5)
+        if len(columns) != 6:
+            continue
+
+        filesystem, size, used, available, percent, mountpoint = columns
+        if not should_show_mount(filesystem, mountpoint):
+            continue
+
+        details = mount_models.get(mountpoint, {})
+        disks.append(
+            {
+                "filesystem": filesystem,
+                "mountpoint": mountpoint,
+                "size": int(size),
+                "used": int(used),
+                "available": int(available),
+                "percent": int(percent.rstrip("%")),
+                "model": details.get("model", ""),
+                "fstype": details.get("fstype", ""),
+                "device": details.get("device", ""),
+            }
+        )
+
+    return disks
+
+
+def is_whole_disk_device(name: str) -> bool:
+    if name.startswith(("loop", "ram", "zram", "dm-", "md")):
+        return False
+    return bool(
+        re.fullmatch(r"sd[a-z]+", name)
+        or re.fullmatch(r"hd[a-z]+", name)
+        or re.fullmatch(r"vd[a-z]+", name)
+        or re.fullmatch(r"xvd[a-z]+", name)
+        or re.fullmatch(r"nvme\d+n\d+", name)
+        or re.fullmatch(r"mmcblk\d+", name)
+    )
+
+
+def normalize_partition_to_whole_disk(device_name: str) -> str:
+    """
+    Normalize a partition device name to its parent whole-disk device.
+
+    Examples:
+        nvme1n1p2 -> nvme1n1
+        sda2 -> sda
+        mmcblk0p1 -> mmcblk0
+
+    Returns the normalized whole-disk device name, or the original if not a partition.
+    """
+    if not device_name:
+        return device_name
+
+    # Strip /dev/ prefix if present
+    name = device_name.lstrip("/dev/")
+
+    # NVMe partitions: nvmeXn1pY -> nvmeXn1
+    nvme_match = re.match(r"^(nvme\d+n\d+)p\d+$", name)
+    if nvme_match:
+        return nvme_match.group(1)
+
+    # SATA/SAS/virtblk: sdXY, vdXY, xvdXY -> sdX, vdX, xvdX
+    # Pattern: sda2 -> sda, sdb1 -> sdb
+    sd_match = re.match(r"^(sd[a-z]+)\d+$", name)
+    if sd_match:
+        return sd_match.group(1)
+
+    # MMC partitions: mmcblkXpY -> mmcblkX
+    mmc_match = re.match(r"^(mmcblk\d+)p\d+$", name)
+    if mmc_match:
+        return mmc_match.group(1)
+
+    # Already a whole disk or unknown - return as-is
+    return name
+
+
+def parse_diskstats_text(text: str) -> dict[str, dict[str, int]]:
+    devices: dict[str, dict[str, int]] = {}
+    for line in text.splitlines():
+        parts = line.split()
+        if len(parts) < 14:
+            continue
+
+        name = parts[2]
+        if not is_whole_disk_device(name):
+            continue
+
+        try:
+            devices[name] = {
+                "readsCompleted": int(parts[3]),
+                "readSectors": int(parts[5]),
+                "writesCompleted": int(parts[7]),
+                "writtenSectors": int(parts[9]),
+                "ioTimeMs": int(parts[12]),
+            }
+        except ValueError:
+            continue
+    return devices
+
+
+def read_diskstats(proc_root: Path = PROC_ROOT) -> dict[str, dict[str, int]]:
+    path = proc_root / "diskstats"
+    if not path.exists():
+        return {}
+    try:
+        return parse_diskstats_text(path.read_text(encoding="utf-8"))
+    except OSError:
+        return {}
+
+
+def build_disk_io_metrics(
+    current: dict[str, dict[str, int]],
+    previous: dict[str, dict[str, int]] | None,
+    elapsed: float,
+    device_models: dict[str, dict[str, str]] | None = None,
+) -> list[dict[str, Any]]:
+    device_models = device_models or {}
+    rows: list[dict[str, Any]] = []
+
+    for name, counters in sorted(current.items()):
+        prior = previous.get(name) if previous else None
+        if prior and elapsed > 0:
+            read_rate = max(0.0, ((counters["readSectors"] - prior["readSectors"]) * DISK_SECTOR_BYTES) / elapsed)
+            write_rate = max(0.0, ((counters["writtenSectors"] - prior["writtenSectors"]) * DISK_SECTOR_BYTES) / elapsed)
+            busy_percent = max(0.0, min(100.0, (counters["ioTimeMs"] - prior["ioTimeMs"]) / (elapsed * 10)))
+        else:
+            read_rate = 0.0
+            write_rate = 0.0
+            busy_percent = 0.0
+
+        rows.append(
+            {
+                "name": name,
+                "model": device_models.get(name, {}).get("model", ""),
+                "readBytesPerSecond": round(read_rate, 1),
+                "writeBytesPerSecond": round(write_rate, 1),
+                "readsCompleted": counters["readsCompleted"],
+                "writesCompleted": counters["writesCompleted"],
+                "busyPercent": round(busy_percent, 1),
+                "active": read_rate > 1 or write_rate > 1,
+            }
+        )
+
+    return rows
+
+
+def collect_disk_io_metrics() -> list[dict[str, Any]]:
+    global _disk_io_snapshot
+
+    snapshot = read_diskstats()
+    now = time.time()
+    with DISK_IO_LOCK:
+        previous = _disk_io_snapshot
+        _disk_io_snapshot = {
+            "timestamp": now,
+            "devices": snapshot,
+        }
+
+    previous_map = previous["devices"] if previous else None
+    elapsed = max(now - previous["timestamp"], 0.001) if previous else 0.0
+    return build_disk_io_metrics(snapshot, previous_map, elapsed, load_disk_device_models())
+
+
+def is_temperature_label(chip_name: str, label: str, input_key: str) -> bool:
+    lower = f"{chip_name} {label} {input_key}".lower()
+    return any(token in lower for token in TEMPERATURE_TOKENS)
+
+
+def categorize_temperature(chip_name: str, label: str) -> str:
+    key = f"{chip_name} {label}".lower()
+    if "k10temp" in key or "cpu" in key or "tctl" in key or "tccd" in key:
+        return "CPU"
+    if "nvme" in key or "composite" in key:
+        return "Storage"
+    if "nvidia" in key or "gpu" in key:
+        return "GPU"
+    if "iwlwifi" in key:
+        return "Wi-Fi"
+    if "jc42" in key or "dimm" in key:
+        return "Memory"
+    return "Motherboard"
+
+
+def collect_sensor_metrics() -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[str]]:
+    raw = run_json(["sensors", "-j"])
+    if not raw:
+        return [], [], ["lm-sensors JSON output is unavailable."]
+
+    temperatures: list[dict[str, Any]] = []
+    fans: list[dict[str, Any]] = []
+    notes: list[str] = []
+
+    for chip_name, sections in raw.items():
+        if not isinstance(sections, dict):
+            continue
+
+        for label, payload in sections.items():
+            if label == "Adapter" or not isinstance(payload, dict):
+                continue
+
+            first_input_key = next((key for key in payload if key.endswith("_input")), None)
+            if not first_input_key:
+                continue
+
+            value = payload.get(first_input_key)
+            if not isinstance(value, (float, int)):
+                continue
+
+            if label.lower().startswith("fan"):
+                if value > 0:
+                    fans.append(
+                        {
+                            "chip": chip_name,
+                            "label": label,
+                            "rpm": int(value),
+                        }
+                    )
+                continue
+
+            if not is_temperature_label(chip_name, label, first_input_key):
+                continue
+
+            numeric_value = float(value)
+            if not 0.5 <= numeric_value <= 120:
+                continue
+
+            temperatures.append(
+                {
+                    "chip": chip_name,
+                    "label": label,
+                    "category": categorize_temperature(chip_name, label),
+                    "value": round(numeric_value, 1),
+                }
+            )
+
+    if not temperatures:
+        notes.append("No valid temperature sensors were found.")
+
+    return temperatures, fans, notes
+
+
+def cpu_package_priority(sensor: dict[str, Any]) -> tuple[int, float, str]:
+    label = str(sensor.get("label") or "").lower()
+    if "package" in label:
+        priority = 0
+    elif "tdie" in label:
+        priority = 1
+    elif "tctl" in label:
+        priority = 2
+    elif "physical id" in label or label.startswith("cpu"):
+        priority = 3
+    else:
+        priority = 9
+    return (priority, -float(sensor.get("value") or 0.0), label)
+
+
+def parse_cpu_core_index(label: str) -> int | None:
+    match = re.search(r"\bcore\s*(\d+)\b", label, flags=re.IGNORECASE)
+    if not match:
+        return None
+    try:
+        return int(match.group(1))
+    except ValueError:
+        return None
+
+
+def build_cpu_thermal_payload(temperatures: list[dict[str, Any]]) -> dict[str, Any]:
+    cpu_sensors = [dict(sensor) for sensor in temperatures if sensor.get("category") == "CPU"]
+    cpu_sensors.sort(key=lambda item: (-float(item.get("value") or 0.0), str(item.get("label") or "")))
+    if not cpu_sensors:
+        return {
+            "available": False,
+            "package": None,
+            "cores": [],
+            "sensors": [],
+            "maxCelsius": None,
+            "averageCoreCelsius": None,
+        }
+
+    package_sensor = min(cpu_sensors, key=cpu_package_priority)
+    core_rows: list[dict[str, Any]] = []
+    seen_cores: set[int] = set()
+    for sensor in cpu_sensors:
+        core_index = parse_cpu_core_index(str(sensor.get("label") or ""))
+        if core_index is None or core_index in seen_cores:
+            continue
+        seen_cores.add(core_index)
+        core_rows.append({**sensor, "core": core_index})
+
+    core_rows.sort(key=lambda item: item["core"])
+    average_core = None
+    if core_rows:
+        average_core = round(sum(float(item["value"]) for item in core_rows) / len(core_rows), 1)
+
+    return {
+        "available": True,
+        "package": package_sensor,
+        "cores": core_rows,
+        "sensors": cpu_sensors,
+        "maxCelsius": round(max(float(sensor["value"]) for sensor in cpu_sensors), 1),
+        "averageCoreCelsius": average_core,
+    }
+
+
+def health_status_from_score(score: int) -> str:
+    if score >= 90:
+        return "excellent"
+    if score >= 75:
+        return "good"
+    if score >= 55:
+        return "warning"
+    return "critical"
+
+
+def build_system_health(
+    overview: dict[str, Any],
+    cpu: dict[str, Any],
+    memory: dict[str, Any],
+    disks: list[dict[str, Any]],
+    cpu_thermal: dict[str, Any],
+    alert_records: list[dict[str, Any]],
+    fan_control: dict[str, Any],
+    ping: dict[str, Any],
+) -> dict[str, Any]:
+    score = 100
+    factors: list[dict[str, Any]] = []
+
+    def apply_factor(key: str, label: str, impact: int, status: str, detail: str) -> None:
+        nonlocal score
+        if impact < 0:
+            score = max(0, score + impact)
+        factors.append(
+            {
+                "key": key,
+                "label": label,
+                "impact": impact,
+                "status": status,
+                "detail": detail,
+            }
+        )
+
+    critical_alerts = [record for record in alert_records if record.get("severity") == "critical"]
+    warning_alerts = [record for record in alert_records if record.get("severity") == "warning"]
+    if critical_alerts:
+        impact = -min(45, 18 * len(critical_alerts))
+        apply_factor("critical_alerts", "Critical alerts", impact, "critical", critical_alerts[0]["message"])
+    elif warning_alerts:
+        impact = -min(24, 8 * len(warning_alerts))
+        apply_factor("warning_alerts", "Warnings", impact, "warning", warning_alerts[0]["message"])
+    else:
+        apply_factor("alerts_clear", "Alerts", 0, "ok", "No active warning or critical alerts.")
+
+    cpu_total = float(cpu.get("totalPercent") or 0.0)
+    if cpu_total >= 95:
+        apply_factor("cpu_load", "CPU load", -10, "warning", f"CPU activity is {cpu_total:.1f}%.")
+    else:
+        apply_factor("cpu_load", "CPU load", 0, "ok", f"CPU activity is {cpu_total:.1f}%.")
+
+    ram_percent = float(memory.get("ram", {}).get("percent") or 0.0)
+    if ram_percent >= 92:
+        apply_factor("ram_pressure", "RAM pressure", -8, "warning", f"RAM usage is {ram_percent:.1f}%.")
+    else:
+        apply_factor("ram_pressure", "RAM pressure", 0, "ok", f"RAM usage is {ram_percent:.1f}%.")
+
+    hottest_disk = max(disks, key=lambda item: float(item.get("percent") or 0.0), default=None)
+    if hottest_disk and float(hottest_disk.get("percent") or 0.0) >= 95:
+        apply_factor(
+            "disk_pressure",
+            "Disk pressure",
+            -10,
+            "critical",
+            f"Disk {hottest_disk['mountpoint']} is {hottest_disk['percent']}% full.",
+        )
+    elif hottest_disk and float(hottest_disk.get("percent") or 0.0) >= 85:
+        apply_factor(
+            "disk_pressure",
+            "Disk pressure",
+            -5,
+            "warning",
+            f"Disk {hottest_disk['mountpoint']} is {hottest_disk['percent']}% full.",
+        )
+    else:
+        apply_factor("disk_pressure", "Disk pressure", 0, "ok", "Disk usage is within the configured comfort range.")
+
+    package_sensor = cpu_thermal.get("package") if isinstance(cpu_thermal, dict) else None
+    if package_sensor and float(package_sensor.get("value") or 0.0) >= 90:
+        apply_factor(
+            "cpu_thermal",
+            "CPU thermal",
+            -12,
+            "critical",
+            f"{package_sensor['label']} is {float(package_sensor['value']):.1f}°C.",
+        )
+    elif package_sensor and float(package_sensor.get("value") or 0.0) >= 80:
+        apply_factor(
+            "cpu_thermal",
+            "CPU thermal",
+            -6,
+            "warning",
+            f"{package_sensor['label']} is {float(package_sensor['value']):.1f}°C.",
+        )
+    elif package_sensor:
+        apply_factor(
+            "cpu_thermal",
+            "CPU thermal",
+            0,
+            "ok",
+            f"{package_sensor['label']} is {float(package_sensor['value']):.1f}°C.",
+        )
+    else:
+        apply_factor("cpu_thermal", "CPU thermal", 0, "unknown", "No CPU thermal detail is currently available.")
+
+    curve_service = fan_control.get("curveService") if isinstance(fan_control, dict) else {}
+    if fan_control.get("available") and fan_control.get("mode") == "curve" and curve_service.get("exists") and not curve_service.get("active"):
+        apply_factor("fan_state", "Fan state", -8, "warning", "Curve mode is selected but the curve service is not active.")
+    elif fan_control.get("available") and fan_control.get("readOnly"):
+        apply_factor("fan_state", "Fan state", 0, "ok", "Fan telemetry is available in read-only mode.")
+    elif fan_control.get("available"):
+        apply_factor("fan_state", "Fan state", 0, "ok", "Fan control telemetry is healthy.")
+    else:
+        apply_factor("fan_state", "Fan state", 0, "unknown", fan_control.get("reason") or "GPU fan control is unavailable on this host.")
+
+    ping_summary = ping.get("summary", {}) if isinstance(ping, dict) else {}
+    if not ping.get("available"):
+        apply_factor("ping", "Ping monitor", 0, "unknown", "ping command is unavailable, so reachability probes are skipped.")
+    elif int(ping_summary.get("unreachable") or 0) > 0:
+        impact = -12 if int(ping_summary.get("reachable") or 0) == 0 else -6
+        apply_factor(
+            "ping",
+            "Ping monitor",
+            impact,
+            "warning" if impact == -6 else "critical",
+            f"{ping_summary.get('reachable', 0)}/{ping_summary.get('count', 0)} ping targets are responding.",
+        )
+    else:
+        apply_factor(
+            "ping",
+            "Ping monitor",
+            0,
+            "ok",
+            f"{ping_summary.get('reachable', 0)}/{ping_summary.get('count', 0)} ping targets are responding.",
+        )
+
+    load_average = overview.get("loadAverage") if isinstance(overview.get("loadAverage"), list) else [0.0, 0.0, 0.0]
+    cpu_count = max(1, int(overview.get("cpuCount") or 1))
+    if load_average and float(load_average[0]) > cpu_count * 1.2:
+        apply_factor(
+            "load_average",
+            "Load average",
+            -6,
+            "warning",
+            f"1-minute load is {float(load_average[0]):.2f} across {cpu_count} CPUs.",
+        )
+    else:
+        apply_factor(
+            "load_average",
+            "Load average",
+            0,
+            "ok",
+            f"1-minute load is {float(load_average[0]):.2f} across {cpu_count} CPUs.",
+        )
+
+    score = max(0, min(100, int(round(score))))
+    return {
+        "score": score,
+        "status": health_status_from_score(score),
+        "summary": next((item["detail"] for item in factors if item["impact"] < 0), "System metrics are within normal local bounds."),
+        "factors": factors,
+    }
+
+
+def collect_gpu_metrics() -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[str]]:
+    output = run_command(
+        [
+            "nvidia-smi",
+            "--query-gpu=index,uuid,name,temperature.gpu,utilization.gpu,memory.used,memory.total",
+            "--format=csv,noheader,nounits",
+        ]
+    )
+    if not output:
+        return [], [], ["NVIDIA GPU metrics are unavailable."]
+
+    gpus: list[dict[str, Any]] = []
+    temperatures: list[dict[str, Any]] = []
+
+    for line in output.splitlines():
+        parts = [part.strip() for part in line.split(",")]
+        if len(parts) != 7:
+            continue
+
+        index, uuid, name, temp, utilization, memory_used, memory_total = parts
+        try:
+            parsed = {
+                "index": int(index),
+                "uuid": uuid,
+                "name": name,
+                "temperature": int(temp),
+                "utilization": int(utilization),
+                "memoryUsedMiB": int(memory_used),
+                "memoryTotalMiB": int(memory_total),
+            }
+        except ValueError:
+            continue
+
+        gpus.append(parsed)
+        temperatures.append(
+            {
+                "chip": name,
+                "label": "GPU Core",
+                "category": "GPU",
+                "value": float(parsed["temperature"]),
+            }
+        )
+
+    notes = [] if gpus else ["NVIDIA GPU metrics returned no devices."]
+    return gpus, temperatures, notes
+
+
+def parse_nvidia_process_csv(text: str, gpu_lookup: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+    processes: list[dict[str, Any]] = []
+    for line in text.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        parts = [part.strip() for part in line.split(",")]
+        if len(parts) != 4:
+            continue
+
+        gpu_uuid, pid, process_name, used_memory = parts
+        used_memory = used_memory.removesuffix(" MiB").strip()
+        try:
+            pid_value = int(pid)
+            used_mib = int(used_memory)
+        except ValueError:
+            continue
+
+        gpu = gpu_lookup.get(gpu_uuid, {})
+        processes.append(
+            {
+                "gpuUuid": gpu_uuid,
+                "gpuName": gpu.get("name", "Unknown GPU"),
+                "gpuIndex": gpu.get("index"),
+                "pid": pid_value,
+                "processName": process_name,
+                "usedMemoryMiB": used_mib,
+            }
+        )
+
+    return sorted(processes, key=lambda item: (-item["usedMemoryMiB"], item["pid"]))
+
+
+def collect_gpu_process_metrics(gpus: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[str]]:
+    if not gpus:
+        return [], []
+
+    output = run_command(
+        [
+            "nvidia-smi",
+            "--query-compute-apps=gpu_uuid,pid,process_name,used_gpu_memory",
+            "--format=csv,noheader,nounits",
+        ]
+    )
+    if output is None:
+        return [], ["Per-process GPU VRAM metrics are unavailable on this system."]
+
+    gpu_lookup = {gpu["uuid"]: gpu for gpu in gpus if gpu.get("uuid")}
+    return parse_nvidia_process_csv(output, gpu_lookup), []
+
+
+def build_gpu_process_summary_by_pid(processes: list[dict[str, Any]]) -> dict[int, dict[str, Any]]:
+    summary: dict[int, dict[str, Any]] = {}
+
+    for process in processes:
+        pid = process["pid"]
+        current = summary.setdefault(
+            pid,
+            {
+                "usedMemoryMiB": 0,
+                "gpuNames": [],
+            },
+        )
+        current["usedMemoryMiB"] += int(process.get("usedMemoryMiB", 0) or 0)
+        gpu_name = str(process.get("gpuName") or "").strip()
+        if gpu_name and gpu_name not in current["gpuNames"]:
+            current["gpuNames"].append(gpu_name)
+
+    return {
+        pid: {
+            "usedMemoryMiB": item["usedMemoryMiB"],
+            "gpuName": ", ".join(item["gpuNames"]),
+        }
+        for pid, item in summary.items()
+    }
+
+
+def collect_process_swap_metrics(proc_root: Path = PROC_ROOT, limit: int | None = TOP_PROCESS_COUNT) -> list[dict[str, Any]]:
+    processes: list[dict[str, Any]] = []
+
+    try:
+        entries = list(proc_root.iterdir())
+    except OSError:
+        return []
+
+    for entry in entries:
+        if not entry.is_dir() or not entry.name.isdigit():
+            continue
+
+        status_path = entry / "status"
+        try:
+            fields = parse_proc_status_text(status_path.read_text(encoding="utf-8"))
+        except OSError:
+            continue
+
+        swap_bytes = parse_kib_field(fields.get("VmSwap"))
+        if swap_bytes <= 0:
+            continue
+
+        processes.append(
+            {
+                "pid": int(entry.name),
+                "command": fields.get("Name") or "unknown",
+                "swap": swap_bytes,
+                "rss": parse_kib_field(fields.get("VmRSS")),
+            }
+        )
+
+    processes.sort(key=lambda item: (-item["swap"], -item["rss"], item["pid"]))
+    if limit is None:
+        return processes
+    return processes[:limit]
+
+
+def collect_top_processes(
+    swap_by_pid: dict[int, int] | None = None,
+    gpu_by_pid: dict[int, dict[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
+    output = run_command(["ps", "-eo", "pid,comm,%cpu,%mem,rss", "--sort=-rss"])
+    if not output:
+        return []
+
+    swap_by_pid = swap_by_pid or {}
+    gpu_by_pid = gpu_by_pid or {}
+    processes: list[dict[str, Any]] = []
+    for line in output.splitlines()[1 : TOP_PROCESS_COUNT + 1]:
+        columns = line.split(None, 4)
+        if len(columns) != 5:
+            continue
+
+        pid, command, cpu_percent, percent, rss_kb = columns
+        try:
+            pid_value = int(pid)
+            gpu_process = gpu_by_pid.get(pid_value, {})
+            processes.append(
+                {
+                    "pid": pid_value,
+                    "command": command,
+                    "cpuPercent": float(cpu_percent),
+                    "percent": float(percent),
+                    "rss": int(rss_kb) * 1024,
+                    "swap": swap_by_pid.get(pid_value, 0),
+                    "gpuMemoryMiB": gpu_process.get("usedMemoryMiB", 0),
+                    "gpuName": gpu_process.get("gpuName", ""),
+                }
+            )
+        except ValueError:
+            continue
+
+    return processes
+
+
+def build_metric_history_sample(
+    timestamp: int,
+    cpu: dict[str, Any],
+    memory: dict[str, Any],
+    network: list[dict[str, Any]],
+    disk_io: list[dict[str, Any]],
+    gpus: list[dict[str, Any]],
+    fans: list[dict[str, Any]],
+    fan_control: dict[str, Any],
+) -> dict[str, Any]:
+    return {
+        "ts": timestamp,
+        "cpuTotalPercent": round(float(cpu.get("totalPercent", 0.0)), 1),
+        "memoryPercent": round(float(memory.get("ram", {}).get("percent", 0.0)), 1),
+        "gpuTemp": gpus[0]["temperature"] if gpus else None,
+        "networkRxBytesPerSecond": round(sum(float(item.get("rxBytesPerSecond", 0.0)) for item in network), 1),
+        "networkTxBytesPerSecond": round(sum(float(item.get("txBytesPerSecond", 0.0)) for item in network), 1),
+        "diskReadBytesPerSecond": round(sum(float(item.get("readBytesPerSecond", 0.0)) for item in disk_io), 1),
+        "diskWriteBytesPerSecond": round(sum(float(item.get("writeBytesPerSecond", 0.0)) for item in disk_io), 1),
+        "fanMaxRpm": max((int(item.get("rpm", 0)) for item in fans), default=0),
+        "fanTargetPercent": fan_control.get("summaryTarget"),
+        "fanMode": fan_control.get("mode", "unknown"),
+        "fanProfile": fan_control.get("profile", ""),
+    }
+
+
+def append_metric_history_sample(sample: dict[str, Any]) -> None:
+    cutoff = sample["ts"] - METRIC_HISTORY_RETENTION_SECONDS
+
+    with HISTORY_LOCK:
+        while _metric_history_samples and _metric_history_samples[0]["ts"] < cutoff:
+            _metric_history_samples.pop(0)
+
+        if _metric_history_samples and sample["ts"] - _metric_history_samples[-1]["ts"] < METRIC_HISTORY_MIN_INTERVAL_SECONDS:
+            _metric_history_samples[-1] = sample
+        else:
+            _metric_history_samples.append(sample)
+
+        if len(_metric_history_samples) > METRIC_HISTORY_MAX_SAMPLES:
+            del _metric_history_samples[: len(_metric_history_samples) - METRIC_HISTORY_MAX_SAMPLES]
+
+
+def get_metric_history_samples(limit: int = METRIC_HISTORY_MAX_SAMPLES) -> list[dict[str, Any]]:
+    with HISTORY_LOCK:
+        if limit <= 0:
+            return []
+        return [dict(item) for item in _metric_history_samples[-limit:]]
+
+
+def read_recent_fan_events(limit: int = 12) -> list[dict[str, Any]]:
+    return [
+        entry
+        for entry in read_recent_audit_entries(limit * 4)
+        if entry.get("action") == "fan_mode_change"
+    ][:limit]
+
+
+def build_history_payload(limit: int = METRIC_HISTORY_MAX_SAMPLES) -> dict[str, Any]:
+    samples = get_metric_history_samples(limit)
+    return {
+        "retentionSeconds": METRIC_HISTORY_RETENTION_SECONDS,
+        "sampleCount": len(samples),
+        "samples": samples,
+        "fanEvents": read_recent_fan_events(),
+    }
+
+
+def build_alert_records(
+    memory: dict[str, Any],
+    disks: list[dict[str, Any]],
+    temperatures: list[dict[str, Any]],
+    gpus: list[dict[str, Any]],
+    config: dict[str, Any],
+) -> list[dict[str, Any]]:
+    alerts_config = config["alerts"]
+    records = collect_runtime_alert_records()
+
+    gpu_temp = max((gpu["temperature"] for gpu in gpus), default=None)
+    if gpu_temp is not None:
+        severity = "normal"
+        if gpu_temp >= alerts_config["gpuTempCritical"]:
+            severity = "critical"
+        elif gpu_temp >= alerts_config["gpuTempWarning"]:
+            severity = "warning"
+        records.append(
+            {
+                "source": "gpu_temp",
+                "severity": severity,
+                "value": gpu_temp,
+                "message": f"GPU temperature is {gpu_temp}°C.",
+            }
+        )
+
+    cpu_temps = [sensor["value"] for sensor in temperatures if sensor["category"] == "CPU"]
+    if cpu_temps:
+        cpu_temp = max(cpu_temps)
+        severity = "normal"
+        if cpu_temp >= alerts_config["cpuTempCritical"]:
+            severity = "critical"
+        elif cpu_temp >= alerts_config["cpuTempWarning"]:
+            severity = "warning"
+        records.append(
+            {
+                "source": "cpu_temp",
+                "severity": severity,
+                "value": cpu_temp,
+                "message": f"CPU temperature is {cpu_temp:.1f}°C.",
+            }
+        )
+
+    ram_percent = memory["ram"]["percent"]
+    ram_severity = "normal"
+    if ram_percent >= alerts_config["memoryCritical"]:
+        ram_severity = "critical"
+    elif ram_percent >= alerts_config["memoryWarning"]:
+        ram_severity = "warning"
+    records.append(
+        {
+            "source": "memory",
+            "severity": ram_severity,
+            "value": ram_percent,
+            "message": f"RAM usage is {ram_percent:.1f}%.",
+        }
+    )
+
+    for disk in disks:
+        severity = "normal"
+        if disk["percent"] >= alerts_config["diskCritical"]:
+            severity = "critical"
+        elif disk["percent"] >= alerts_config["diskWarning"]:
+            severity = "warning"
+        records.append(
+            {
+                "source": f"disk:{disk['mountpoint']}",
+                "severity": severity,
+                "value": disk["percent"],
+                "message": f"Disk {disk['mountpoint']} is {disk['percent']}% full.",
+            }
+        )
+
+    return records
+
+
+def process_alert_records(records: list[dict[str, Any]]) -> tuple[list[str], list[dict[str, Any]]]:
+    active_messages = [record["message"] for record in records if record["severity"] != "normal"]
+    if not active_messages:
+        active_messages = ["No immediate pressure detected. Metrics are within a normal range."]
+
+    transitions: list[dict[str, Any]] = []
+    cooldown_seconds = clamp_int(
+        load_config().get("alerts", {}).get("cooldownSeconds"),
+        0,
+        3600,
+        DEFAULT_ALERT_COOLDOWN_SECONDS,
+    )
+    timestamp = int(time.time())
+    with ALERT_LOCK:
+        if cooldown_seconds > 0:
+            cutoff = timestamp - cooldown_seconds
+            for fingerprint, recorded_ts in list(_alert_emission_state.items()):
+                if recorded_ts < cutoff:
+                    _alert_emission_state.pop(fingerprint, None)
+
+        for record in records:
+            source = record["source"]
+            previous = _alert_state.get(source, "normal")
+            current = record["severity"]
+            _alert_state[source] = current
+            if current == previous:
+                continue
+
+            fingerprint = build_alert_fingerprint(source, current, record["message"])
+            previous_emission_ts = _alert_emission_state.get(fingerprint)
+            if previous_emission_ts is not None and cooldown_seconds > 0 and timestamp - previous_emission_ts < cooldown_seconds:
+                continue
+
+            transition = {
+                "ts": timestamp,
+                "source": source,
+                "previous": previous,
+                "severity": current,
+                "message": record["message"],
+                "value": record.get("value"),
+            }
+            transitions.append(transition)
+            _alert_emission_state[fingerprint] = timestamp
+            _alert_history.append(transition)
+            del _alert_history[:-ALERT_HISTORY_LIMIT]
+
+    for transition in transitions:
+        result = "recovery" if transition["severity"] == "normal" else transition["severity"]
+        append_audit_log("system", "alert_transition", result, transition["message"], transition)
+        if transition["severity"] == "critical":
+            notify_alert("Linux Status Dashboard", transition["message"], "critical")
+        elif transition["severity"] == "warning":
+            notify_alert("Linux Status Dashboard", transition["message"], "normal")
+        elif transition["previous"] != "normal":
+            notify_alert("Linux Status Dashboard", f"Recovered: {transition['message']}", "low")
+
+    return active_messages, list(reversed(_alert_history))
+
+
+def collect_metrics() -> dict[str, Any]:
+    config = load_config()
+    watched_ports = collect_watched_ports(config)
+    developer_services = collect_developer_services(watched_ports["watched"])
+    heartbeats = build_heartbeat_payload()
+    ping = build_ping_payload(config)
+    memory = collect_memory_metrics()
+    temperatures, fans, sensor_notes = collect_sensor_metrics()
+    gpu_metrics, gpu_temperatures, gpu_notes = collect_gpu_metrics()
+    gpu_processes, gpu_process_notes = collect_gpu_process_metrics(gpu_metrics)
+    temperatures.extend(gpu_temperatures)
+    disks = collect_disk_metrics()
+    disks_with_health = [enrich_disk_with_health(disk) for disk in disks]
+    disk_io = collect_disk_io_metrics()
+    all_process_swap = collect_process_swap_metrics(limit=None)
+    process_swap = all_process_swap[:TOP_PROCESS_COUNT]
+    swap_by_pid = {process["pid"]: process["swap"] for process in all_process_swap}
+    gpu_by_pid = build_gpu_process_summary_by_pid(gpu_processes)
+    top_processes = collect_top_processes(swap_by_pid=swap_by_pid, gpu_by_pid=gpu_by_pid)
+    cpu = collect_cpu_metrics()
+    network = collect_network_metrics()
+    power = collect_power_metrics()
+    load_avg = os.getloadavg()
+    uptime_seconds = read_uptime_seconds()
+    timestamp = int(time.time())
+    fan_control = query_nvidia_fan_control(config)
+    automation = build_automation_payload(config, now=timestamp)
+    alert_records = build_alert_records(memory, disks, temperatures, gpu_metrics, config)
+    alerts, alert_history = process_alert_records(alert_records)
+    cpu_thermal = build_cpu_thermal_payload(temperatures)
+    health = build_system_health(
+        {
+            "loadAverage": [round(load_avg[0], 2), round(load_avg[1], 2), round(load_avg[2], 2)],
+            "cpuCount": os.cpu_count() or 0,
+        },
+        cpu,
+        memory,
+        disks,
+        cpu_thermal,
+        alert_records,
+        fan_control,
+        ping,
+    )
+    cpu["thermal"] = cpu_thermal
+
+    payload = {
+        "meta": {
+            "hostname": socket.gethostname(),
+            "timestamp": timestamp,
+            "refreshSeconds": round(config["app"]["refreshIntervalMs"] / 1000, 1),
+            "python": sys.version.split()[0],
+            "configPath": str(CONFIG_PATH),
+            "auditLogPath": str(AUDIT_LOG_PATH),
+        },
+        "overview": {
+            "uptimeSeconds": uptime_seconds,
+            "uptimeHuman": format_duration(uptime_seconds),
+            "cpuCount": os.cpu_count() or 0,
+            "loadAverage": [round(load_avg[0], 2), round(load_avg[1], 2), round(load_avg[2], 2)],
+            "healthScore": health["score"],
+        },
+        "config": config,
+        "health": health,
+        "cpu": cpu,
+        "memory": memory,
+        "network": network,
+        "ping": ping,
+        "power": power,
+        "diskIo": disk_io,
+        "gpus": gpu_metrics,
+        "gpuProcesses": gpu_processes,
+        "temperatures": sorted(temperatures, key=lambda item: (item["category"], -item["value"], item["label"])),
+        "fans": sorted(fans, key=lambda item: item["label"]),
+        "fanControl": fan_control,
+        "disks": disks_with_health,
+        "automation": automation,
+        "processSwap": process_swap,
+        "topProcesses": top_processes,
+        "developer": {
+            "watchedPorts": watched_ports,
+            "services": developer_services,
+            "heartbeats": heartbeats,
+        },
+        "alerts": alerts,
+        "alertHistory": alert_history,
+        "auditLog": read_recent_audit_entries(),
+        "notes": sensor_notes + gpu_notes + gpu_process_notes,
+    }
+
+    append_metric_history_sample(
+        build_metric_history_sample(timestamp, cpu, memory, network, disk_io, gpu_metrics, fans, fan_control)
+    )
+
+    return payload
+
+
+class SafeThreadingHTTPServer(ThreadingHTTPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+
+
+class DashboardHandler(SimpleHTTPRequestHandler):
+    def is_local_client(self) -> bool:
+        try:
+            return ipaddress.ip_address(self.client_address[0]).is_loopback
+        except ValueError:
+            return False
+
+    def do_GET(self) -> None:
+        parsed = urlparse(self.path)
+        query = parse_qs(parsed.query)
+        if parsed.path == "/favicon.ico":
+            self.send_response(HTTPStatus.NO_CONTENT)
+            self.end_headers()
+            return
+
+        if parsed.path == "/api/metrics":
+            self.respond_with_json(collect_metrics())
+            return
+
+        if parsed.path == "/api/health":
+            self.respond_with_json({"status": "ok", "port": self.server.server_port})
+            return
+
+        if parsed.path == "/api/diagnostics":
+            self.respond_with_json(collect_diagnostics(port=self.server.server_port, host=self.server.server_address[0]))
+            return
+
+        if parsed.path == "/api/host-overview":
+            self.respond_with_json(build_host_overview_payload())
+            return
+
+        if parsed.path == "/api/config":
+            self.respond_with_json(load_config())
+            return
+
+        if parsed.path == "/api/audit-log":
+            self.respond_with_json({"entries": read_recent_audit_entries()})
+            return
+
+        if parsed.path == "/api/history":
+            self.respond_with_json(build_history_payload())
+            return
+
+        if parsed.path == "/api/fan-control":
+            self.respond_with_json(query_nvidia_fan_control(load_config()))
+            return
+
+        if parsed.path == "/api/process-detail":
+            pid_value = (query.get("pid") or [""])[0]
+            try:
+                process = collect_process_detail(int(pid_value), gpu_by_pid=collect_gpu_process_summary())
+            except ValueError as exc:
+                self.respond_with_json({"ok": False, "message": str(exc)}, status=HTTPStatus.BAD_REQUEST)
+                return
+            self.respond_with_json({"ok": True, "process": process})
+            return
+
+        if parsed.path == "/api/v1/heartbeat":
+            self.respond_with_json(build_heartbeat_payload())
+            return
+
+        super().do_GET()
+
+    def do_POST(self) -> None:
+        parsed = urlparse(self.path)
+        if parsed.path not in {"/api/fan-control", "/api/config", "/api/v1/heartbeat", "/api/process-action", "/api/service-action"}:
+            self.respond_with_json({"ok": False, "message": "Route not found."}, status=HTTPStatus.NOT_FOUND)
+            return
+
+        content_length = int(self.headers.get("Content-Length", "0"))
+        try:
+            body = self.rfile.read(content_length) if content_length else b"{}"
+            payload = json.loads(body.decode("utf-8")) if body else {}
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            self.respond_with_json({"ok": False, "message": "Invalid JSON body."}, status=HTTPStatus.BAD_REQUEST)
+            return
+
+        if not isinstance(payload, dict):
+            self.respond_with_json({"ok": False, "message": "JSON body must be an object."}, status=HTTPStatus.BAD_REQUEST)
+            return
+
+        if parsed.path == "/api/config":
+            current_config = load_config()
+            next_config = save_config(merge_dict(current_config, payload))
+            append_audit_log("user", "config_update", "success", "Updated dashboard configuration.", payload)
+            self.respond_with_json({"ok": True, "message": "Configuration saved.", "config": next_config})
+            return
+
+        if parsed.path == "/api/v1/heartbeat":
+            if not self.is_local_client():
+                self.respond_with_json({"ok": False, "message": "Heartbeat writes are restricted to localhost clients."}, status=HTTPStatus.FORBIDDEN)
+                return
+            try:
+                entry = upsert_heartbeat(payload)
+            except ValueError as exc:
+                self.respond_with_json({"ok": False, "message": str(exc)}, status=HTTPStatus.BAD_REQUEST)
+                return
+
+            self.respond_with_json(
+                {
+                    "ok": True,
+                    "message": "Heartbeat accepted.",
+                    "entry": entry,
+                    "heartbeats": build_heartbeat_payload(),
+                },
+                status=HTTPStatus.ACCEPTED,
+            )
+            return
+
+        if parsed.path == "/api/process-action":
+            if not self.is_local_client():
+                self.respond_with_json(
+                    {"ok": False, "message": "Safe process actions are restricted to localhost clients."},
+                    status=HTTPStatus.FORBIDDEN,
+                )
+                return
+            _, status, response = handle_process_priority_action(payload)
+            self.respond_with_json(response, status=status)
+            return
+
+        if parsed.path == "/api/service-action":
+            if not self.is_local_client():
+                self.respond_with_json(
+                    {"ok": False, "message": "Service actions are restricted to localhost clients."},
+                    status=HTTPStatus.FORBIDDEN,
+                )
+                return
+            _, status, response = handle_service_action(payload)
+            self.respond_with_json(response, status=status)
+            return
+
+        fan_state = query_nvidia_fan_control(load_config())
+        if not fan_state["available"]:
+            self.respond_with_json({"ok": False, "message": fan_state["reason"], "fanControl": fan_state}, status=HTTPStatus.SERVICE_UNAVAILABLE)
+            return
+
+        if not fan_state["writeAllowed"]:
+            self.respond_with_json(
+                {
+                    "ok": False,
+                    "message": "This session can read GPU fan telemetry but is not allowed to write fan settings.",
+                    "fanControl": fan_state,
+                },
+                status=HTTPStatus.FORBIDDEN,
+            )
+            return
+
+        action = str(payload.get("action", ""))
+        success, message = handle_fan_control_action(action, payload)
+        latest_state = query_nvidia_fan_control(load_config())
+        self.respond_with_json(
+            {
+                "ok": success,
+                "message": message,
+                "fanControl": latest_state,
+            },
+            status=HTTPStatus.OK if success else HTTPStatus.BAD_REQUEST,
+        )
+
+    def respond_with_json(self, payload: dict[str, Any], status: HTTPStatus = HTTPStatus.OK) -> None:
+        body = json.dumps(payload).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, fmt: str, *args: object) -> None:
+        message = fmt % args
+        sys.stdout.write(f"[{self.log_date_time_string()}] {message}\n")
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Local system metrics dashboard")
+    parser.add_argument("--host", default=os.environ.get("DASHBOARD_HOST", DEFAULT_HOST))
+    parser.add_argument("--port", type=int, default=int(os.environ.get("DASHBOARD_PORT", DEFAULT_PORT)))
+    return parser.parse_args()
+
+
+def main() -> int:
+    args = parse_args()
+    handler = functools.partial(DashboardHandler, directory=str(STATIC_DIR))
+
+    try:
+        server = SafeThreadingHTTPServer((args.host, args.port), handler)
+    except OSError as exc:
+        if exc.errno == errno.EADDRINUSE:
+            owner = detect_port_owner(args.port)
+            print(
+                f"Port {args.port} is already in use. Stop the conflicting service or choose a different port.",
+                file=sys.stderr,
+            )
+            if owner:
+                print(owner, file=sys.stderr)
+            return 1
+        raise
+
+    print(f"Dashboard is running at http://{args.host}:{args.port}")
+
+    threading.Thread(target=automation_loop, name="automation-loop", daemon=True).start()
+
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nShutting down dashboard...")
+    finally:
+        server.server_close()
+
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

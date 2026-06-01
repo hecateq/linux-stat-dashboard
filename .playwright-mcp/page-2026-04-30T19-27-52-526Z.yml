@@ -1,0 +1,260 @@
+- generic [active] [ref=e1]:
+  - link "Skip to dashboard content" [ref=e2] [cursor=pointer]:
+    - /url: "#main-content"
+  - status [ref=e3]
+  - main [ref=e4]:
+    - generic "Linux Status Dashboard" [ref=e5]:
+      - generic [ref=e6]:
+        - paragraph [ref=e7]: Local monitoring and control center
+        - heading "Linux Status Dashboard" [level=1] [ref=e8]
+        - paragraph [ref=e9]: Temperature, CPU activity, network traffic, fan control, alerts and audit history from one local dashboard.
+      - generic "Current dashboard status" [ref=e10]:
+        - generic [ref=e11]:
+          - text: Host
+          - strong [ref=e12]: Loading...
+        - generic [ref=e13]:
+          - text: Refresh
+          - strong [ref=e14]: 5s
+        - status [ref=e15]:
+          - text: Status
+          - strong [ref=e16]: Online
+    - region "Status-first summary" [ref=e17]:
+      - generic [ref=e18]:
+        - generic [ref=e19]:
+          - paragraph [ref=e20]: Overview
+          - heading "Status-first summary" [level=2] [ref=e21]
+        - paragraph [ref=e22]: Key health, compute, memory, GPU, and network signals at a glance.
+      - region "System summary cards" [ref=e23]:
+        - article [ref=e24]:
+          - text: Health score
+          - strong [ref=e25]: "-"
+          - text: Assessing local telemetry…
+        - article [ref=e26]:
+          - text: Uptime
+          - strong [ref=e27]: "-"
+          - text: "Load: -"
+        - article [ref=e28]:
+          - text: CPU activity
+          - strong [ref=e29]: "-"
+          - text: "Frequency: -"
+        - article [ref=e30]:
+          - text: RAM
+          - strong [ref=e31]: "-"
+          - text: "Available: -"
+        - article [ref=e32]:
+          - text: Swap
+          - strong [ref=e33]: "-"
+          - text: "-"
+        - article [ref=e34]:
+          - text: GPU
+          - strong [ref=e35]: "-"
+          - text: "-"
+        - article [ref=e36]:
+          - text: Network I/O
+          - strong [ref=e37]: "-"
+          - text: Waiting for sample...
+    - region "Alerts & Notes" [ref=e38]:
+      - generic [ref=e39]:
+        - generic [ref=e40]:
+          - heading "Alerts & Notes" [level=2] [ref=e41]
+          - paragraph [ref=e42]: Active issues and collection notes are grouped here first so they do not get lost below the fold.
+        - status [ref=e43]: Waiting for first update...
+      - generic [ref=e44]:
+        - list
+        - list
+    - region "Control & preferences" [ref=e45]:
+      - generic [ref=e46]:
+        - generic [ref=e47]:
+          - paragraph [ref=e48]: Controls
+          - heading "Control & preferences" [level=2] [ref=e49]
+        - paragraph [ref=e50]: Frequently used controls stay visible. Dense configuration stays available but collapsed by default.
+      - generic [ref=e51]:
+        - article [ref=e52]:
+          - generic [ref=e53]:
+            - generic [ref=e54]:
+              - heading "GPU fan control" [level=2] [ref=e55]
+              - status [ref=e56]: Loading fan state…
+            - generic [ref=e57]:
+              - text: Mode
+              - strong [ref=e58]: "-"
+          - generic [ref=e59]:
+            - generic [ref=e60]: "Profile: -"
+            - generic [ref=e61]: "Range: -"
+          - generic [ref=e62]:
+            - button "Curve" [ref=e63] [cursor=pointer]
+            - button "Silent" [ref=e64] [cursor=pointer]
+            - button "Balanced" [ref=e65] [cursor=pointer]
+            - button "Performance" [ref=e66] [cursor=pointer]
+            - button "Extreme" [ref=e67] [cursor=pointer]
+          - generic [ref=e68]:
+            - generic [ref=e69]: Manual fan speed
+            - strong [ref=e70]: 60%
+          - slider "Manual fan speed 60%" [ref=e71]: "60"
+          - paragraph [ref=e72]: Choose a named profile for quick switching, or drag the slider to create a custom manual speed. The backend write happens when you release the slider.
+        - article [ref=e73]:
+          - generic [ref=e74]:
+            - generic [ref=e75]:
+              - heading "Persistent settings" [level=2] [ref=e76]
+              - paragraph [ref=e77]: Saved in the local config file and reused by the backend on the next refresh.
+            - button "Show settings" [ref=e78] [cursor=pointer]
+    - region "Live monitoring" [ref=e79]:
+      - generic [ref=e80]:
+        - generic [ref=e81]:
+          - paragraph [ref=e82]: Monitoring
+          - heading "Live monitoring" [level=2] [ref=e83]
+        - paragraph [ref=e84]: Operational telemetry remains visible by default with calmer grouping and reduced visual competition.
+      - generic [ref=e85]:
+        - article [ref=e86]:
+          - heading "CPU activity" [level=2] [ref=e88]
+          - generic [ref=e89]:
+            - generic [ref=e90]:
+              - paragraph [ref=e91]: Total usage
+              - progressbar "Total CPU activity" [ref=e92]
+              - paragraph [ref=e93]: Waiting for sample…
+            - paragraph [ref=e95]: Per-core
+            - generic [ref=e97]:
+              - generic [ref=e98]:
+                - paragraph [ref=e99]: Thermal detail
+                - paragraph [ref=e100]: Waiting for sensor data…
+              - generic [ref=e101]: "Package: -"
+        - article [ref=e102]:
+          - heading "Network I/O" [level=2] [ref=e104]
+          - table [ref=e106]:
+            - rowgroup [ref=e107]:
+              - row "Interface Type Download Upload" [ref=e108]:
+                - columnheader "Interface" [ref=e109]
+                - columnheader "Type" [ref=e110]
+                - columnheader "Download" [ref=e111]
+                - columnheader "Upload" [ref=e112]
+            - rowgroup
+        - article [ref=e113]:
+          - generic [ref=e114]:
+            - generic [ref=e115]:
+              - heading "Ping Monitor" [level=2] [ref=e116]
+              - paragraph [ref=e117]: Waiting for cached probes…
+            - generic [ref=e118]: "Cache: -"
+          - table [ref=e120]:
+            - rowgroup [ref=e121]:
+              - row "Label Host Status Detail" [ref=e122]:
+                - columnheader "Label" [ref=e123]
+                - columnheader "Host" [ref=e124]
+                - columnheader "Status" [ref=e125]
+                - columnheader "Detail" [ref=e126]
+            - rowgroup
+        - article [ref=e127]:
+          - heading "Disk I/O" [level=2] [ref=e129]
+          - table [ref=e131]:
+            - rowgroup [ref=e132]:
+              - row "Disk Model Read Write Busy" [ref=e133]:
+                - columnheader "Disk" [ref=e134]
+                - columnheader "Model" [ref=e135]
+                - columnheader "Read" [ref=e136]
+                - columnheader "Write" [ref=e137]
+                - columnheader "Busy" [ref=e138]
+            - rowgroup
+        - article [ref=e139]:
+          - heading "Temperatures" [level=2] [ref=e141]
+          - table [ref=e143]:
+            - rowgroup [ref=e144]:
+              - row "Category Label Chip Value" [ref=e145]:
+                - columnheader "Category" [ref=e146]
+                - columnheader "Label" [ref=e147]
+                - columnheader "Chip" [ref=e148]
+                - columnheader "Value" [ref=e149]
+            - rowgroup
+        - article [ref=e150]:
+          - heading "Disks" [level=2] [ref=e152]
+        - article [ref=e153]:
+          - heading "Top processes" [level=2] [ref=e155]
+          - table [ref=e157]:
+            - rowgroup [ref=e158]:
+              - row "PID Command CPU RAM Swap VRAM RAM % Inspect" [ref=e159]:
+                - columnheader "PID" [ref=e160]
+                - columnheader "Command" [ref=e161]
+                - columnheader "CPU" [ref=e162]
+                - columnheader "RAM" [ref=e163]
+                - columnheader "Swap" [ref=e164]
+                - columnheader "VRAM" [ref=e165]
+                - columnheader "RAM %" [ref=e166]
+                - columnheader "Inspect" [ref=e167]
+            - rowgroup
+          - generic [ref=e168]:
+            - generic [ref=e169]:
+              - generic [ref=e170]:
+                - heading "Process inspection & safe intervention" [level=3] [ref=e171]
+                - status [ref=e172]: Select a PID from the table to inspect ownership, command line and safe-action eligibility.
+              - button "Lower priority (+5 nice)" [disabled] [ref=e173]
+            - paragraph [ref=e174]: Local-only safe action. The dashboard can only lower priority by increasing nice, and only for allowed user-owned processes. Protected or system processes stay blocked.
+            - generic [ref=e175]:
+              - generic [ref=e176]:
+                - paragraph [ref=e177]: Command line
+                - generic [ref=e178]: No process selected.
+              - generic [ref=e179]:
+                - paragraph [ref=e180]: Paths
+                - generic [ref=e181]: No process selected.
+    - region "Deep dive, history & diagnostics" [ref=e182]:
+      - generic [ref=e183]:
+        - generic [ref=e184]:
+          - paragraph [ref=e185]: Advanced
+          - heading "Deep dive, history & diagnostics" [level=2] [ref=e186]
+        - paragraph [ref=e187]: Lower-frequency and specialist panels stay available, but start collapsed where they add the most visual density.
+      - generic [ref=e188]:
+        - article [ref=e189]:
+          - generic [ref=e190]:
+            - heading "Swap by process" [level=2] [ref=e191]
+            - button "Show details" [ref=e192] [cursor=pointer]
+        - article [ref=e193]:
+          - heading "Fans & GPU detail" [level=2] [ref=e195]
+          - generic [ref=e196]:
+            - generic [ref=e197]:
+              - heading "Fans" [level=3] [ref=e198]
+              - table [ref=e200]:
+                - rowgroup [ref=e201]:
+                  - row "Label Chip RPM" [ref=e202]:
+                    - columnheader "Label" [ref=e203]
+                    - columnheader "Chip" [ref=e204]
+                    - columnheader "RPM" [ref=e205]
+                - rowgroup
+            - heading "GPUs" [level=3] [ref=e207]
+            - generic [ref=e208]:
+              - heading "GPU VRAM by process" [level=3] [ref=e209]
+              - table [ref=e211]:
+                - rowgroup [ref=e212]:
+                  - row "GPU PID Process VRAM" [ref=e213]:
+                    - columnheader "GPU" [ref=e214]
+                    - columnheader "PID" [ref=e215]
+                    - columnheader "Process" [ref=e216]
+                    - columnheader "VRAM" [ref=e217]
+                - rowgroup
+        - article [ref=e218]:
+          - generic [ref=e219]:
+            - heading "History & Trends" [level=2] [ref=e220]
+            - generic [ref=e221]:
+              - generic [ref=e222]: Waiting for history...
+              - button "Show history" [ref=e223] [cursor=pointer]
+        - article [ref=e224]:
+          - generic [ref=e225]:
+            - heading "Action audit log" [level=2] [ref=e226]
+            - button "Show log" [ref=e227] [cursor=pointer]
+        - article [ref=e228]:
+          - generic [ref=e229]:
+            - generic [ref=e230]:
+              - heading "Diagnostics & Doctor" [level=2] [ref=e231]
+              - paragraph [ref=e232]: Loading diagnostics…
+            - generic [ref=e233]:
+              - generic [ref=e234]:
+                - text: Health
+                - strong [ref=e235]: "-"
+              - button "Show diagnostics" [ref=e236] [cursor=pointer]
+        - article [ref=e237]:
+          - generic [ref=e238]:
+            - generic [ref=e239]:
+              - heading "Developer Status" [level=2] [ref=e240]
+              - paragraph [ref=e241]: Watching local services and ports…
+            - button "Show developer status" [ref=e242] [cursor=pointer]
+        - article [ref=e243]:
+          - generic [ref=e244]:
+            - generic [ref=e245]:
+              - heading "Agent Heartbeat" [level=2] [ref=e246]
+              - paragraph [ref=e247]: No local heartbeats received yet.
+            - button "Show heartbeat" [ref=e248] [cursor=pointer]

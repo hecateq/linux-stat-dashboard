@@ -1,0 +1,128 @@
+- generic [active] [ref=e1]:
+  - link "Skip to dashboard content" [ref=e2] [cursor=pointer]:
+    - /url: "#main-content"
+  - status [ref=e3]
+  - main [ref=e4]:
+    - generic "Linux Status Dashboard" [ref=e5]:
+      - generic [ref=e6]:
+        - generic [ref=e7]:
+          - paragraph [ref=e8]: Loopback-only command center
+          - generic [ref=e9]: Status-first, risk-aware, operator-friendly
+        - heading "Linux Status Dashboard" [level=1] [ref=e10]
+        - paragraph [ref=e11]: A calmer local operations cockpit for thermals, performance, network exposure, automation and safe fan control—refined for faster scanning, clearer state changes and smoother workspace hand-offs.
+        - navigation "Dashboard pages" [ref=e12]:
+          - button "Overview" [pressed] [ref=e13] [cursor=pointer]
+          - button "Controls" [ref=e14] [cursor=pointer]
+          - button "Monitoring" [ref=e15] [cursor=pointer]
+          - button "Deep dive" [ref=e16] [cursor=pointer]
+        - paragraph [ref=e17]: "Open one workspace at a time: overview for triage, controls for changes, monitoring for live load, deep dive for history and diagnostics."
+        - generic "Dashboard principles" [ref=e18]:
+          - generic [ref=e19]: Local only
+          - generic [ref=e20]: Action-guided layout
+          - generic [ref=e21]: Accessible contrast
+          - generic [ref=e22]: Progressive disclosure
+      - generic "Current dashboard status" [ref=e23]:
+        - generic [ref=e24]:
+          - text: Host
+          - strong [ref=e25]: Loading...
+        - generic [ref=e26]:
+          - text: Refresh
+          - strong [ref=e27]: 5s
+        - status [ref=e28]:
+          - text: Status
+          - strong [ref=e29]: Online
+        - article "Scan the summary, trust the action cards, then drill into the panel they open." [ref=e30]:
+          - paragraph [ref=e31]: Operator guidance
+          - heading "Scan the summary, trust the action cards, then drill into the panel they open." [level=2] [ref=e32]
+          - paragraph [ref=e33]: Live telemetry stays visible. Dense diagnostics, audit trails, and lower-frequency context stay collapsed until they are worth your attention.
+    - region "Loading local telemetry…" [ref=e34]:
+      - generic [ref=e35]:
+        - paragraph [ref=e36]: Live operations
+        - heading "Loading local telemetry…" [level=2] [ref=e37]
+        - paragraph [ref=e38]: Requesting metrics, history, diagnostics and host exposure snapshots from the local dashboard service.
+      - generic [ref=e39]:
+        - button "Refreshing…" [disabled] [ref=e40]
+        - generic "Live dashboard status" [ref=e41]:
+          - generic [ref=e42]: "Workspace: Overview"
+          - generic [ref=e43]: Refresh in progress
+    - region "Overview workspace" [ref=e45]:
+      - region "Critical health signals first" [ref=e46]:
+        - generic [ref=e47]:
+          - generic [ref=e48]:
+            - paragraph [ref=e49]: Overview lane
+            - heading "Critical health signals first" [level=2] [ref=e50]
+          - paragraph [ref=e51]: The first scan gives you system stability, thermal pressure, memory headroom and exposure risk without opening a single detail panel.
+        - region "System summary cards" [ref=e52]:
+          - article [ref=e53]:
+            - text: System health
+            - strong [ref=e54]: "-"
+            - text: Assessing local telemetry…
+          - article [ref=e55]:
+            - text: Uptime & load
+            - strong [ref=e56]: "-"
+            - text: "Load: -"
+          - article [ref=e57]:
+            - text: Compute load
+            - strong [ref=e58]: "-"
+            - text: "Frequency: -"
+          - article [ref=e59]:
+            - text: Memory pressure
+            - strong [ref=e60]: "-"
+            - text: "Available: -"
+          - article [ref=e61]:
+            - text: Swap pressure
+            - strong [ref=e62]: "-"
+            - text: "-"
+          - article [ref=e63]:
+            - text: Primary GPU
+            - strong [ref=e64]: "-"
+            - text: "-"
+          - article [ref=e65]:
+            - text: Network flow
+            - strong [ref=e66]: "-"
+            - text: Waiting for sample...
+          - article [ref=e67]:
+            - text: Exposure posture
+            - strong [ref=e68]: "-"
+            - text: Waiting for host snapshot...
+      - region "Action-oriented triage" [ref=e69]:
+        - generic [ref=e70]:
+          - generic [ref=e71]:
+            - paragraph [ref=e72]: Recommended next move
+            - heading "Action-oriented triage" [level=2] [ref=e73]
+          - paragraph [ref=e74]: Each card translates live telemetry into the next panel worth opening so you spend less time scanning and more time responding.
+        - generic "Action-oriented overview cards" [ref=e75]:
+          - article [ref=e76]:
+            - paragraph [ref=e77]: Priority now
+            - heading "Assessing current attention point…" [level=3] [ref=e78]
+            - paragraph [ref=e79]: Waiting for the first metrics sample.
+            - button "Open alerts" [ref=e80] [cursor=pointer]
+          - article [ref=e81]:
+            - paragraph [ref=e82]: Thermals & fan
+            - heading "Checking thermal and fan state…" [level=3] [ref=e83]
+            - paragraph [ref=e84]: This card will highlight temperature pressure, mode, and fan write readiness.
+            - button "Open fan detail" [ref=e85] [cursor=pointer]
+          - article [ref=e86]:
+            - paragraph [ref=e87]: Storage focus
+            - heading "Reviewing disk pressure…" [level=3] [ref=e88]
+            - paragraph [ref=e89]: Mount usage and disk activity will be summarized here.
+            - button "Open disks" [ref=e90] [cursor=pointer]
+          - article [ref=e91]:
+            - paragraph [ref=e92]: Developer runtime
+            - heading "Checking local services…" [level=3] [ref=e93]
+            - paragraph [ref=e94]: Watched ports and developer-facing services will be summarized here.
+            - button "Open developer status" [ref=e95] [cursor=pointer]
+          - article [ref=e96]:
+            - paragraph [ref=e97]: Host & network exposure
+            - heading "Checking exposure overview…" [level=3] [ref=e98]
+            - paragraph [ref=e99]: Listener visibility and host-level context will appear here.
+            - button "Open host overview" [ref=e100] [cursor=pointer]
+      - region "Alerts & operational notes" [ref=e101]:
+        - generic [ref=e102]:
+          - generic [ref=e103]:
+            - heading "Alerts & operational notes" [level=2] [ref=e104]
+            - paragraph [ref=e105]: Risk, recovery notes and collection health stay near the top so incident context does not disappear behind detailed telemetry.
+          - status [ref=e106]: Waiting for first update...
+        - generic:
+          - list
+          - list

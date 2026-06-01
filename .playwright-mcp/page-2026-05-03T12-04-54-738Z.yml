@@ -1,0 +1,147 @@
+- generic [active] [ref=e1]:
+  - link "Skip to dashboard content" [ref=e2] [cursor=pointer]:
+    - /url: "#main-content"
+  - status [ref=e3]
+  - main [ref=e4]:
+    - generic "Linux Status Dashboard" [ref=e5]:
+      - generic [ref=e6]:
+        - generic [ref=e7]:
+          - paragraph [ref=e8]: Loopback-only command center
+          - generic [ref=e9]: Status-first, risk-aware, operator-friendly
+        - heading "Linux Status Dashboard" [level=1] [ref=e10]
+        - paragraph [ref=e11]: A calmer local operations cockpit for thermals, performance, network exposure, automation and safe fan control—now split into focused pages so you do not have to scan everything at once.
+        - navigation "Dashboard pages" [ref=e12]:
+          - button "Overview" [ref=e13] [cursor=pointer]
+          - button "Controls" [ref=e14] [cursor=pointer]
+          - button "Monitoring" [pressed] [ref=e15] [cursor=pointer]
+          - button "Deep dive" [ref=e16] [cursor=pointer]
+        - paragraph [ref=e17]: "Open one workspace at a time: overview for triage, controls for changes, monitoring for live load, deep dive for history and diagnostics."
+        - generic "Dashboard principles" [ref=e18]:
+          - generic [ref=e19]: Local only
+          - generic [ref=e20]: Action-guided layout
+          - generic [ref=e21]: Accessible contrast
+          - generic [ref=e22]: Progressive disclosure
+      - generic "Current dashboard status" [ref=e23]:
+        - generic [ref=e24]:
+          - text: Host
+          - strong [ref=e25]: Loading...
+        - generic [ref=e26]:
+          - text: Refresh
+          - strong [ref=e27]: 5s
+        - status [ref=e28]:
+          - text: Status
+          - strong [ref=e29]: Online
+        - article "Scan the summary, trust the action cards, then drill into the panel they open." [ref=e30]:
+          - paragraph [ref=e31]: Operator guidance
+          - heading "Scan the summary, trust the action cards, then drill into the panel they open." [level=2] [ref=e32]
+          - paragraph [ref=e33]: Live telemetry stays visible. Dense diagnostics, audit trails, and lower-frequency context stay collapsed until they are worth your attention.
+    - region "Monitoring workspace" [ref=e35]:
+      - region "Operational monitoring grid" [ref=e36]:
+        - generic [ref=e37]:
+          - generic [ref=e38]:
+            - paragraph [ref=e39]: Live telemetry
+            - heading "Operational monitoring grid" [level=2] [ref=e40]
+          - paragraph [ref=e41]: High-frequency metrics stay open by default, grouped into a cleaner grid so CPU, power, disks, processes and network can be scanned without visual fatigue.
+        - generic [ref=e42]:
+          - article [ref=e43]:
+            - heading "CPU activity" [level=2] [ref=e45]
+            - generic [ref=e46]:
+              - generic [ref=e47]:
+                - paragraph [ref=e48]: Total usage
+                - progressbar "Total CPU activity" [ref=e49]
+                - paragraph [ref=e50]: Waiting for sample…
+              - paragraph [ref=e52]: Per-core
+              - generic [ref=e54]:
+                - generic [ref=e55]:
+                  - paragraph [ref=e56]: Thermal detail
+                  - paragraph [ref=e57]: Waiting for sensor data…
+                - generic [ref=e58]: "Package: -"
+          - article [ref=e59]:
+            - heading "Power & CPU Policy" [level=2] [ref=e61]
+            - generic [ref=e62]:
+              - generic [ref=e63]:
+                - heading "Power sources" [level=3] [ref=e64]
+                - table [ref=e66]:
+                  - rowgroup [ref=e67]:
+                    - row "Source Status Capacity Power" [ref=e68]:
+                      - columnheader "Source" [ref=e69]
+                      - columnheader "Status" [ref=e70]
+                      - columnheader "Capacity" [ref=e71]
+                      - columnheader "Power" [ref=e72]
+                  - rowgroup
+              - heading "CPU policy" [level=3] [ref=e74]
+          - article [ref=e75]:
+            - heading "Network I/O" [level=2] [ref=e77]
+            - table [ref=e79]:
+              - rowgroup [ref=e80]:
+                - row "Interface Type Download Upload" [ref=e81]:
+                  - columnheader "Interface" [ref=e82]
+                  - columnheader "Type" [ref=e83]
+                  - columnheader "Download" [ref=e84]
+                  - columnheader "Upload" [ref=e85]
+              - rowgroup
+          - article [ref=e86]:
+            - generic [ref=e87]:
+              - generic [ref=e88]:
+                - heading "Ping Monitor" [level=2] [ref=e89]
+                - paragraph [ref=e90]: Waiting for cached probes…
+              - generic [ref=e91]: "Cache: -"
+            - table [ref=e93]:
+              - rowgroup [ref=e94]:
+                - row "Label Host Status Detail" [ref=e95]:
+                  - columnheader "Label" [ref=e96]
+                  - columnheader "Host" [ref=e97]
+                  - columnheader "Status" [ref=e98]
+                  - columnheader "Detail" [ref=e99]
+              - rowgroup
+          - article [ref=e100]:
+            - heading "Disk I/O" [level=2] [ref=e102]
+            - table [ref=e104]:
+              - rowgroup [ref=e105]:
+                - row "Disk Model Read Write Busy" [ref=e106]:
+                  - columnheader "Disk" [ref=e107]
+                  - columnheader "Model" [ref=e108]
+                  - columnheader "Read" [ref=e109]
+                  - columnheader "Write" [ref=e110]
+                  - columnheader "Busy" [ref=e111]
+              - rowgroup
+          - article [ref=e112]:
+            - heading "Temperatures" [level=2] [ref=e114]
+            - table [ref=e116]:
+              - rowgroup [ref=e117]:
+                - row "Category Label Chip Value" [ref=e118]:
+                  - columnheader "Category" [ref=e119]
+                  - columnheader "Label" [ref=e120]
+                  - columnheader "Chip" [ref=e121]
+                  - columnheader "Value" [ref=e122]
+              - rowgroup
+          - article [ref=e123]:
+            - heading "Disks" [level=2] [ref=e125]
+          - article [ref=e126]:
+            - heading "Top processes" [level=2] [ref=e128]
+            - table [ref=e130]:
+              - rowgroup [ref=e131]:
+                - row "PID Command CPU RAM Swap VRAM RAM % Inspect" [ref=e132]:
+                  - columnheader "PID" [ref=e133]
+                  - columnheader "Command" [ref=e134]
+                  - columnheader "CPU" [ref=e135]
+                  - columnheader "RAM" [ref=e136]
+                  - columnheader "Swap" [ref=e137]
+                  - columnheader "VRAM" [ref=e138]
+                  - columnheader "RAM %" [ref=e139]
+                  - columnheader "Inspect" [ref=e140]
+              - rowgroup
+            - generic [ref=e141]:
+              - generic [ref=e142]:
+                - generic [ref=e143]:
+                  - heading "Process inspection & safe intervention" [level=3] [ref=e144]
+                  - status [ref=e145]: Select a PID from the table to inspect ownership, command line and safe-action eligibility.
+                - button "Lower priority (+5 nice)" [disabled] [ref=e146]
+              - paragraph [ref=e147]: Local-only safe action. The dashboard can only lower priority by increasing nice, and only for allowed user-owned processes. Protected or system processes stay blocked.
+              - generic [ref=e148]:
+                - generic [ref=e149]:
+                  - paragraph [ref=e150]: Command line
+                  - generic "Selected process command line" [ref=e151]: No process selected.
+                - generic [ref=e152]:
+                  - paragraph [ref=e153]: Paths
+                  - generic "Selected process paths" [ref=e154]: No process selected.

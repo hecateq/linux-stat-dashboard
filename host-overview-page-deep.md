@@ -1,0 +1,178 @@
+- generic [active] [ref=e1]:
+  - link "Skip to dashboard content" [ref=e2] [cursor=pointer]:
+    - /url: "#main-content"
+  - status [ref=e3]
+  - main [ref=e4]:
+    - generic "Linux Status Dashboard" [ref=e5]:
+      - generic [ref=e6]:
+        - paragraph [ref=e7]: Local monitoring and control center
+        - heading "Linux Status Dashboard" [level=1] [ref=e8]
+        - paragraph [ref=e9]: Temperature, CPU activity, network traffic, fan control, alerts and audit history from one local dashboard.
+      - generic "Current dashboard status" [ref=e10]:
+        - generic [ref=e11]:
+          - text: Host
+          - strong [ref=e12]: berkay-cachyos
+        - generic [ref=e13]:
+          - text: Refresh
+          - strong [ref=e14]: 5s
+        - status [ref=e15]:
+          - text: Status
+          - strong [ref=e16]: excellent
+    - region "Status-first summary" [ref=e17]:
+      - generic [ref=e18]:
+        - generic [ref=e19]:
+          - paragraph [ref=e20]: Overview
+          - heading "Status-first summary" [level=2] [ref=e21]
+        - paragraph [ref=e22]: Key health, compute, memory, GPU, and network signals at a glance.
+      - region "System summary cards" [ref=e23]:
+        - article [ref=e24]:
+          - text: Health score
+          - strong [ref=e25]: 100/100
+          - text: System metrics are within normal local bounds.
+        - article [ref=e26]:
+          - text: Uptime
+          - strong [ref=e27]: 1h 22m 43s
+          - text: "Load: 1.33 / 1.34 / 1.22 • 24 cores"
+        - article [ref=e28]:
+          - text: CPU activity
+          - strong [ref=e29]: 3.1%
+          - text: "Frequency: 3326 MHz • Package 44.1°C"
+        - article [ref=e30]:
+          - text: RAM
+          - strong [ref=e31]: 40.2%
+          - text: Used 12.6 GB • Available 18.7 GB
+        - article [ref=e32]:
+          - text: Swap
+          - strong [ref=e33]: 0.0%
+          - text: 1.7 MB / 31.3 GB
+        - article [ref=e34]:
+          - text: GPU
+          - strong [ref=e35]: 59°C
+          - text: NVIDIA GeForce RTX 3080 Ti • 8% util • 2156/12288 MiB
+        - article [ref=e36]:
+          - text: Network I/O
+          - strong [ref=e37]: 127.1 KB/s ↓
+          - text: enp39s0 • 209.5 KB/s ↑
+        - article [ref=e38]:
+          - text: Host exposure
+          - strong [ref=e39]: 13 visible
+          - text: 13 network-visible listeners detected; firewall status is unknown.
+    - region "Alerts & Notes" [ref=e40]:
+      - generic [ref=e41]:
+        - generic [ref=e42]:
+          - heading "Alerts & Notes" [level=2] [ref=e43]
+          - paragraph [ref=e44]: Active issues and collection notes are grouped here first so they do not get lost below the fold.
+        - status [ref=e45]: "Last updated: 01.05.2026 03:27:54"
+      - generic [ref=e46]:
+        - list [ref=e257]:
+          - listitem [ref=e591]: No immediate pressure detected. Metrics are within a normal range.
+        - list [ref=e259]:
+          - listitem [ref=e592]: Live sensor collection looks healthy.
+    - region "Control & preferences" [ref=e47]:
+      - generic [ref=e48]:
+        - generic [ref=e49]:
+          - paragraph [ref=e50]: Controls
+          - heading "Control & preferences" [level=2] [ref=e51]
+        - paragraph [ref=e52]: Frequently used controls stay visible. Dense configuration stays available but collapsed by default.
+      - generic [ref=e53]:
+        - article [ref=e54]:
+          - generic [ref=e55]:
+            - generic [ref=e56]
+            - generic [ref=e59]
+          - generic [ref=e61]:
+            - generic [ref=e62]: "Profile: Curve"
+            - generic [ref=e63]: "Range: 35–90%"
+          - generic [ref=e64]:
+            - button "Curve" [ref=e65] [cursor=pointer]
+            - button "Silent" [ref=e66] [cursor=pointer]
+            - button "Balanced" [ref=e67] [cursor=pointer]
+            - button "Performance" [ref=e68] [cursor=pointer]
+            - button "Extreme" [ref=e69] [cursor=pointer]
+          - generic [ref=e70]:
+            - generic [ref=e71]: Manual fan speed
+            - strong [ref=e72]: 35%
+          - slider "Manual fan speed 35%" [ref=e261]: "35"
+          - paragraph [ref=e74]: Choose a named profile for quick switching, or drag the slider to create a custom manual speed. The backend write happens when you release the slider.
+        - article [ref=e75]:
+          - generic [ref=e76]:
+            - generic [ref=e77]
+            - button "Show settings" [ref=e80] [cursor=pointer]
+    - region "Live monitoring" [ref=e81]:
+      - generic [ref=e82]:
+        - generic [ref=e83]:
+          - paragraph [ref=e84]: Monitoring
+          - heading "Live monitoring" [level=2] [ref=e85]
+        - paragraph [ref=e86]: Operational telemetry remains visible by default with calmer grouping and reduced visual competition.
+      - generic [ref=e87]:
+        - article [ref=e88]:
+          - heading "CPU activity" [level=2] [ref=e90]
+          - generic [ref=e91]:
+            - generic [ref=e92]
+            - generic [ref=e96]
+            - generic [ref=e98]
+        - article [ref=e104]:
+          - heading "Network I/O" [level=2] [ref=e106]
+          - table [ref=e108]:
+            - rowgroup [ref=e109]
+            - rowgroup [ref=e341]
+        - article [ref=e129]:
+          - heading "Disk I/O" [level=2] [ref=e131]
+          - table [ref=e133]:
+            - rowgroup [ref=e134]
+            - rowgroup [ref=e352]
+        - article [ref=e141]:
+          - heading "Temperatures" [level=2] [ref=e143]
+          - table [ref=e145]:
+            - rowgroup [ref=e146]
+            - rowgroup [ref=e377]
+        - article [ref=e152]:
+          - heading "Disks" [level=2] [ref=e154]
+          - generic [ref=e463]:
+            - article [ref=e788]
+            - article [ref=e794]
+        - article [ref=e155]:
+          - heading "Top processes" [level=2] [ref=e157]
+          - table [ref=e159]:
+            - rowgroup [ref=e160]
+            - rowgroup [ref=e476]
+          - generic [ref=e170]:
+            - generic [ref=e171]
+            - paragraph [ref=e176]: Local-only safe action. The dashboard can only lower priority by increasing nice, and only for allowed user-owned processes. Protected or system processes stay blocked.
+            - generic [ref=e177]
+    - region "Deep dive, history & diagnostics" [ref=e184]:
+      - generic [ref=e185]:
+        - generic [ref=e186]:
+          - paragraph [ref=e187]: Advanced
+          - heading "Deep dive, history & diagnostics" [level=2] [ref=e188]
+        - paragraph [ref=e189]: Lower-frequency and specialist panels stay available, but start collapsed where they add the most visual density.
+      - generic [ref=e190]:
+        - article [ref=e191]:
+          - generic [ref=e192]:
+            - heading "Swap by process" [level=2] [ref=e193]
+            - button "Show details" [ref=e194] [cursor=pointer]
+        - article [ref=e195]:
+          - heading "Fans & GPU detail" [level=2] [ref=e197]
+          - generic [ref=e198]:
+            - generic [ref=e199]
+            - generic [ref=e208]
+            - generic [ref=e210]
+        - article [ref=e220]:
+          - generic [ref=e221]:
+            - heading "History & Trends" [level=2] [ref=e222]
+            - generic [ref=e223]
+        - article [ref=e226]:
+          - generic [ref=e227]:
+            - heading "Action audit log" [level=2] [ref=e228]
+            - button "Show log" [ref=e229] [cursor=pointer]
+        - article [ref=e239]:
+          - generic [ref=e240]:
+            - generic [ref=e241]
+            - button "Show developer status" [ref=e244] [cursor=pointer]
+        - article [ref=e245]:
+          - generic [ref=e246]:
+            - generic [ref=e247]
+            - button "Show details" [ref=e250] [cursor=pointer]
+        - article [ref=e251]:
+          - generic [ref=e252]:
+            - generic [ref=e253]
+            - button "Show heartbeat" [ref=e256] [cursor=pointer]

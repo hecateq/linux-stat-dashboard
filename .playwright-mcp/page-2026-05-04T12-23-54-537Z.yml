@@ -1,0 +1,130 @@
+- generic [ref=e1]:
+  - link "Skip to dashboard content" [ref=e2] [cursor=pointer]:
+    - /url: "#main-content"
+  - status [ref=e3]
+  - main [ref=e4]:
+    - generic "Linux Status Dashboard" [ref=e5]:
+      - generic [ref=e6]:
+        - generic [ref=e7]:
+          - paragraph [ref=e8]: Loopback-only command center
+          - generic [ref=e9]: Status-first, risk-aware, operator-friendly
+        - heading "Linux Status Dashboard" [level=1] [ref=e10]
+        - paragraph [ref=e11]: A calmer local operations cockpit for thermals, performance, network exposure, automation and safe fan control—refined for faster scanning, clearer state changes and smoother workspace hand-offs.
+        - navigation "Dashboard pages" [ref=e12]:
+          - button "Overview" [active] [pressed] [ref=e13] [cursor=pointer]
+          - button "Controls" [ref=e14] [cursor=pointer]
+          - button "Monitoring" [ref=e15] [cursor=pointer]
+          - button "Deep dive" [ref=e16] [cursor=pointer]
+        - paragraph [ref=e17]: "Open one workspace at a time: overview for triage, controls for changes, monitoring for live load, deep dive for history and diagnostics."
+        - generic "Dashboard principles" [ref=e18]:
+          - generic [ref=e19]: Local only
+          - generic [ref=e20]: Action-guided layout
+          - generic [ref=e21]: Accessible contrast
+          - generic [ref=e22]: Progressive disclosure
+      - generic "Current dashboard status" [ref=e23]:
+        - generic [ref=e24]:
+          - text: Host
+          - strong [ref=e25]: berkay-cachyos
+        - generic [ref=e26]:
+          - text: Refresh
+          - strong [ref=e27]: 5s
+        - status [ref=e28]:
+          - text: Status
+          - strong [ref=e29]: excellent
+        - article "Scan the summary, trust the action cards, then drill into the panel they open." [ref=e30]:
+          - paragraph [ref=e31]: Operator guidance
+          - heading "Scan the summary, trust the action cards, then drill into the panel they open." [level=2] [ref=e32]
+          - paragraph [ref=e33]: Live telemetry stays visible. Dense diagnostics, audit trails, and lower-frequency context stay collapsed until they are worth your attention.
+    - region "Telemetry synced" [ref=e222]:
+      - generic [ref=e35]:
+        - paragraph [ref=e36]: Live operations
+        - heading "Telemetry synced" [level=2] [ref=e223]
+        - paragraph [ref=e38]: System metrics are within normal local bounds. Automatic refresh loop is healthy.
+      - generic [ref=e39]:
+        - button "Refresh now" [ref=e224] [cursor=pointer]
+        - generic "Live dashboard status" [ref=e41]:
+          - generic [ref=e42]: "Workspace: Overview"
+          - generic [ref=e43]: "Next refresh: 3s"
+    - region "Overview workspace" [ref=e225]:
+      - region "Critical health signals first" [ref=e226]:
+        - generic [ref=e227]:
+          - generic [ref=e228]:
+            - paragraph [ref=e229]: Overview lane
+            - heading "Critical health signals first" [level=2] [ref=e230]
+          - paragraph [ref=e231]: The first scan gives you system stability, thermal pressure, memory headroom and exposure risk without opening a single detail panel.
+        - region "System summary cards" [ref=e232]:
+          - article [ref=e233]:
+            - text: System health
+            - strong [ref=e234]: 100/100
+            - text: System metrics are within normal local bounds.
+          - article [ref=e235]:
+            - text: Uptime & load
+            - strong [ref=e236]: 4h 14m 29s
+            - text: "Load: 0.69 / 0.72 / 0.72 • 24 cores"
+          - article [ref=e237]:
+            - text: Compute load
+            - strong [ref=e238]: 1.6%
+            - text: "Frequency: 3611 MHz (2000-5724) • powersave • Package 39.1°C"
+          - article [ref=e239]:
+            - text: Memory pressure
+            - strong [ref=e240]: 42.5%
+            - text: Used 13.3 GB • Available 18.0 GB
+          - article [ref=e241]:
+            - text: Swap pressure
+            - strong [ref=e242]: 0.0%
+            - text: 11.9 MB / 31.3 GB
+          - article [ref=e243]:
+            - text: Primary GPU
+            - strong [ref=e244]: 55°C
+            - text: NVIDIA GeForce RTX 3080 Ti • 0% util • 1674/12288 MiB
+          - article [ref=e245]:
+            - text: Network flow
+            - strong [ref=e246]: 14.2 KB/s ↓
+            - text: enp39s0 • 2.6 KB/s ↑
+          - article [ref=e247]:
+            - text: Exposure posture
+            - strong [ref=e248]: 21 visible
+            - text: 21 network-visible listeners detected; firewall status is unknown.
+      - region "Action-oriented triage" [ref=e249]:
+        - generic [ref=e250]:
+          - generic [ref=e251]:
+            - paragraph [ref=e252]: Recommended next move
+            - heading "Action-oriented triage" [level=2] [ref=e253]
+          - paragraph [ref=e254]: Each card translates live telemetry into the next panel worth opening so you spend less time scanning and more time responding.
+        - generic "Action-oriented overview cards" [ref=e255]:
+          - article [ref=e256]:
+            - paragraph [ref=e257]: Priority now
+            - heading "Local runtime needs a quick check" [level=3] [ref=e258]
+            - paragraph [ref=e259]: 3/6 watched ports open • 4/7 services active.
+            - button "Open developer status" [ref=e260] [cursor=pointer]
+          - article [ref=e261]:
+            - paragraph [ref=e262]: Thermals & fan
+            - heading "Curve ready • target 30%" [level=3] [ref=e263]
+            - paragraph [ref=e264]: "CPU 39.1°C • GPU 55.0°C • Fan 0: 30% • Fan 1: 30%"
+            - button "Open fan controls" [ref=e265] [cursor=pointer]
+          - article [ref=e266]:
+            - paragraph [ref=e267]: Storage focus
+            - heading "/ at 12.0%" [level=3] [ref=e268]
+            - paragraph [ref=e269]: 818.3 GB free • nvme0n1 busy 0.0%
+            - button "Open disks" [ref=e270] [cursor=pointer]
+          - article [ref=e271]:
+            - paragraph [ref=e272]: Developer runtime
+            - heading "3 closed ports • 3 inactive services" [level=3] [ref=e273]
+            - paragraph [ref=e274]: 3/6 watched ports open • 4/7 services active across the current local runtime snapshot.
+            - button "Open developer status" [ref=e275] [cursor=pointer]
+          - article [ref=e276]:
+            - paragraph [ref=e277]: Host & network exposure
+            - heading "Lan Visible • 21 network-visible listeners" [level=3] [ref=e278]
+            - paragraph [ref=e279]: 21 network-visible listeners detected; firewall status is unknown. • 48s old • Busiest interface enp39s0
+            - button "Open host overview" [ref=e280] [cursor=pointer]
+      - region "Alerts & operational notes" [ref=e281]:
+        - generic [ref=e282]:
+          - generic [ref=e283]:
+            - heading "Alerts & operational notes" [level=2] [ref=e284]
+            - paragraph [ref=e285]: Risk, recovery notes and collection health stay near the top so incident context does not disappear behind detailed telemetry.
+          - status [ref=e286]: "Last updated: 04.05.2026 15:23:51"
+        - generic [ref=e287]:
+          - list [ref=e288]:
+            - listitem [ref=e5954]: No immediate pressure detected. Metrics are within a normal range.
+          - list [ref=e290]:
+            - listitem [ref=e5955]: Live sensor collection looks healthy.

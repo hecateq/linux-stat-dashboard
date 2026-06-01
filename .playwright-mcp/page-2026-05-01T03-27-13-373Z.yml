@@ -1,0 +1,788 @@
+- generic [ref=e1]:
+  - link "Skip to dashboard content" [ref=e2] [cursor=pointer]:
+    - /url: "#main-content"
+  - status [ref=e3]
+  - main [ref=e4]:
+    - generic "Linux Status Dashboard" [ref=e5]:
+      - generic [ref=e6]:
+        - paragraph [ref=e7]: Local monitoring and control center
+        - heading "Linux Status Dashboard" [level=1] [ref=e8]
+        - paragraph [ref=e9]: Temperature, CPU activity, network traffic, fan control, alerts and audit history from one local dashboard.
+      - generic "Current dashboard status" [ref=e10]:
+        - generic [ref=e11]:
+          - text: Host
+          - strong [ref=e12]: berkay-cachyos
+        - generic [ref=e13]:
+          - text: Refresh
+          - strong [ref=e14]: 5s
+        - status [ref=e15]:
+          - text: Status
+          - strong [ref=e16]: excellent
+    - region "Status-first summary" [ref=e17]:
+      - generic [ref=e18]:
+        - generic [ref=e19]:
+          - paragraph [ref=e20]: Overview
+          - heading "Status-first summary" [level=2] [ref=e21]
+        - paragraph [ref=e22]: Key health, compute, memory, GPU, and network signals at a glance.
+      - region "System summary cards" [ref=e23]:
+        - article [ref=e24]:
+          - text: Health score
+          - strong [ref=e25]: 100/100
+          - text: System metrics are within normal local bounds.
+        - article [ref=e26]:
+          - text: Uptime
+          - strong [ref=e27]: 31m 0s
+          - text: "Load: 2.6 / 2.19 / 1.65 • 24 cores"
+        - article [ref=e28]:
+          - text: CPU activity
+          - strong [ref=e29]: 12.9%
+          - text: "Frequency: 3988 MHz • Package 47.2°C"
+        - article [ref=e30]:
+          - text: RAM
+          - strong [ref=e31]: 34.5%
+          - text: Used 10.8 GB • Available 20.5 GB
+        - article [ref=e32]:
+          - text: Swap
+          - strong [ref=e33]: 0.0%
+          - text: 500.0 KB / 31.3 GB
+        - article [ref=e34]:
+          - text: GPU
+          - strong [ref=e35]: 48°C
+          - text: NVIDIA GeForce RTX 3080 Ti • 12% util • 2793/12288 MiB
+        - article [ref=e36]:
+          - text: Network I/O
+          - strong [ref=e37]: 1.5 KB/s ↓
+          - text: br-c4c6959757fc • 2.9 KB/s ↑
+        - article [ref=e38]:
+          - text: Host exposure
+          - strong [ref=e39]: 18 visible
+          - text: 18 network-visible listeners detected; firewall status is unknown.
+    - region "Action-oriented overview" [ref=e40]:
+      - generic [ref=e41]:
+        - generic [ref=e42]:
+          - paragraph [ref=e43]: Next steps
+          - heading "Action-oriented overview" [level=2] [ref=e44]
+        - paragraph [ref=e45]: Compact guidance that points to the panel most worth opening next, using the telemetry already on the page.
+      - generic "Action-oriented overview cards" [ref=e46]:
+        - article [ref=e47]:
+          - paragraph [ref=e48]: Priority now
+          - heading "Assessing current attention point…" [level=3] [ref=e49]
+          - paragraph [ref=e50]: Waiting for the first metrics sample.
+          - button "Open alerts" [ref=e51] [cursor=pointer]
+        - article [ref=e52]:
+          - paragraph [ref=e53]: Thermals & fan
+          - heading "Checking thermal and fan state…" [level=3] [ref=e54]
+          - paragraph [ref=e55]: This card will highlight temperature pressure, mode, and fan write readiness.
+          - button "Open fan detail" [ref=e56] [cursor=pointer]
+        - article [ref=e57]:
+          - paragraph [ref=e58]: Storage focus
+          - heading "Reviewing disk pressure…" [level=3] [ref=e59]
+          - paragraph [ref=e60]: Mount usage and disk activity will be summarized here.
+          - button "Open disks" [ref=e61] [cursor=pointer]
+        - article [ref=e62]:
+          - paragraph [ref=e63]: Developer runtime
+          - heading "Checking local services…" [level=3] [ref=e64]
+          - paragraph [ref=e65]: Watched ports and developer-facing services will be summarized here.
+          - button "Open developer status" [active] [ref=e66] [cursor=pointer]
+        - article [ref=e67]:
+          - paragraph [ref=e68]: Host & network exposure
+          - heading "Checking exposure overview…" [level=3] [ref=e69]
+          - paragraph [ref=e70]: Listener visibility and host-level context will appear here.
+          - button "Open host overview" [ref=e71] [cursor=pointer]
+    - region "Alerts & Notes" [ref=e72]:
+      - generic [ref=e73]:
+        - generic [ref=e74]:
+          - heading "Alerts & Notes" [level=2] [ref=e75]
+          - paragraph [ref=e76]: Active issues and collection notes are grouped here first so they do not get lost below the fold.
+        - status [ref=e77]: "Last updated: 01.05.2026 06:27:09"
+      - generic [ref=e409]:
+        - list [ref=e410]:
+          - listitem [ref=e783]: No immediate pressure detected. Metrics are within a normal range.
+        - list [ref=e412]:
+          - listitem [ref=e784]: Live sensor collection looks healthy.
+    - region "Control & preferences" [ref=e78]:
+      - generic [ref=e79]:
+        - generic [ref=e80]:
+          - paragraph [ref=e81]: Controls
+          - heading "Control & preferences" [level=2] [ref=e82]
+        - paragraph [ref=e83]: Frequently used controls stay visible. Dense configuration stays available but collapsed by default.
+      - generic [ref=e84]:
+        - article [ref=e85]:
+          - generic [ref=e86]:
+            - generic [ref=e87]:
+              - heading "GPU fan control" [level=2] [ref=e88]
+              - status [ref=e89]: "Fan 0: 50% • Fan 1: 50%"
+            - generic [ref=e90]:
+              - text: Mode
+              - strong [ref=e91]: curve
+          - generic [ref=e92]:
+            - generic [ref=e93]: "Profile: Curve"
+            - generic [ref=e94]: "Range: 35–90%"
+          - generic [ref=e95]:
+            - button "Curve" [ref=e96] [cursor=pointer]
+            - button "Silent" [ref=e97] [cursor=pointer]
+            - button "Balanced" [ref=e98] [cursor=pointer]
+            - button "Performance" [ref=e99] [cursor=pointer]
+            - button "Extreme" [ref=e100] [cursor=pointer]
+          - generic [ref=e101]:
+            - generic [ref=e102]: Manual fan speed
+            - strong [ref=e103]: 50%
+          - slider "Manual fan speed 50%" [ref=e414]: "50"
+          - paragraph [ref=e105]: Choose a named profile for quick switching, or drag the slider to create a custom manual speed. The backend write happens when you release the slider.
+        - article [ref=e106]:
+          - generic [ref=e107]:
+            - generic [ref=e108]:
+              - heading "Persistent settings" [level=2] [ref=e109]
+              - paragraph [ref=e110]: Saved in the local config file and reused by the backend on the next refresh.
+            - button "Hide settings" [expanded] [ref=e111] [cursor=pointer]
+          - generic [ref=e112]:
+            - button "Save settings" [ref=e114] [cursor=pointer]
+            - generic [ref=e115]:
+              - generic [ref=e116]:
+                - generic [ref=e117]: Refresh (seconds)
+                - spinbutton "Refresh (seconds)" [ref=e118]: "5"
+              - generic [ref=e119]:
+                - generic [ref=e120]: GPU warning
+                - spinbutton "GPU warning" [ref=e121]: "75"
+              - generic [ref=e122]:
+                - generic [ref=e123]: GPU critical
+                - spinbutton "GPU critical" [ref=e124]: "85"
+              - generic [ref=e125]:
+                - generic [ref=e126]: CPU warning
+                - spinbutton "CPU warning" [ref=e127]: "80"
+              - generic [ref=e128]:
+                - generic [ref=e129]: Memory warning
+                - spinbutton "Memory warning" [ref=e130]: "80"
+              - generic [ref=e131]:
+                - generic [ref=e132]: Disk warning
+                - spinbutton "Disk warning" [ref=e133]: "85"
+            - generic [ref=e134]:
+              - checkbox "Allow advanced manual fan range (25–100%)" [ref=e135]
+              - generic [ref=e136]: Allow advanced manual fan range (25–100%)
+            - generic [ref=e137]:
+              - heading "Dashboard layout" [level=3] [ref=e138]
+              - generic [ref=e139]:
+                - generic [ref=e140] [cursor=pointer]:
+                  - radio "Normal (grid)" [checked] [ref=e141]
+                  - generic [ref=e142]: Normal (grid)
+                - generic [ref=e143] [cursor=pointer]:
+                  - radio "Vertical (single column)" [ref=e144]
+                  - generic [ref=e145]: Vertical (single column)
+              - paragraph [ref=e146]: Visible cards
+              - generic [ref=e147]:
+                - generic [ref=e148]:
+                  - checkbox "Summary cards" [checked] [ref=e149]
+                  - generic [ref=e150]: Summary cards
+                - generic [ref=e151]:
+                  - checkbox "Alerts & notes" [checked] [ref=e152]
+                  - generic [ref=e153]: Alerts & notes
+                - generic [ref=e154]:
+                  - checkbox "CPU activity" [checked] [ref=e155]
+                  - generic [ref=e156]: CPU activity
+                - generic [ref=e157]:
+                  - checkbox "Network I/O" [checked] [ref=e158]
+                  - generic [ref=e159]: Network I/O
+                - generic [ref=e160]:
+                  - checkbox "Ping monitor" [checked] [ref=e161]
+                  - generic [ref=e162]: Ping monitor
+                - generic [ref=e163]:
+                  - checkbox "Disk I/O" [checked] [ref=e164]
+                  - generic [ref=e165]: Disk I/O
+                - generic [ref=e166]:
+                  - checkbox "Developer status" [checked] [ref=e167]
+                  - generic [ref=e168]: Developer status
+                - generic [ref=e169]:
+                  - checkbox "Agent heartbeat" [checked] [ref=e170]
+                  - generic [ref=e171]: Agent heartbeat
+                - generic [ref=e172]:
+                  - checkbox "Temperatures" [checked] [ref=e173]
+                  - generic [ref=e174]: Temperatures
+                - generic [ref=e175]:
+                  - checkbox "Disks" [checked] [ref=e176]
+                  - generic [ref=e177]: Disks
+                - generic [ref=e178]:
+                  - checkbox "Top processes" [checked] [ref=e179]
+                  - generic [ref=e180]: Top processes
+                - generic [ref=e181]:
+                  - checkbox "Swap by process" [checked] [ref=e182]
+                  - generic [ref=e183]: Swap by process
+                - generic [ref=e184]:
+                  - checkbox "Fans & GPU detail" [checked] [ref=e185]
+                  - generic [ref=e186]: Fans & GPU detail
+                - generic [ref=e187]:
+                  - checkbox "History & trends" [checked] [ref=e188]
+                  - generic [ref=e189]: History & trends
+                - generic [ref=e190]:
+                  - checkbox "Action audit log" [checked] [ref=e191]
+                  - generic [ref=e192]: Action audit log
+                - generic [ref=e193]:
+                  - checkbox "Diagnostics & doctor" [checked] [ref=e194]
+                  - generic [ref=e195]: Diagnostics & doctor
+                - generic [ref=e196]:
+                  - checkbox "Host Overview" [checked] [ref=e197]
+                  - generic [ref=e198]: Host Overview
+            - generic [ref=e199]:
+              - heading "Widget layout" [level=3] [ref=e200]
+              - generic [ref=e201]:
+                - generic [ref=e202] [cursor=pointer]:
+                  - radio "Normal widget" [checked] [ref=e203]
+                  - generic [ref=e204]: Normal widget
+                - generic [ref=e205] [cursor=pointer]:
+                  - radio "Vertical widget" [ref=e206]
+                  - generic [ref=e207]: Vertical widget
+              - paragraph [ref=e208]: Visible widget blocks
+              - generic [ref=e209]:
+                - generic [ref=e210]:
+                  - checkbox "Summary" [checked] [ref=e211]
+                  - generic [ref=e212]: Summary
+                - generic [ref=e213]:
+                  - checkbox "CPU tile" [checked] [ref=e214]
+                  - generic [ref=e215]: CPU tile
+                - generic [ref=e216]:
+                  - checkbox "Memory tile" [checked] [ref=e217]
+                  - generic [ref=e218]: Memory tile
+                - generic [ref=e219]:
+                  - checkbox "GPU tile" [ref=e220]
+                  - generic [ref=e221]: GPU tile
+                - generic [ref=e222]:
+                  - checkbox "Disk tile" [ref=e223]
+                  - generic [ref=e224]: Disk tile
+                - generic [ref=e225]:
+                  - checkbox "Fan control" [ref=e226]
+                  - generic [ref=e227]: Fan control
+                - generic [ref=e228]:
+                  - checkbox "Status bar" [ref=e229]
+                  - generic [ref=e230]: Status bar
+            - status [ref=e231]: "Config path: /home/berkay/.config/linux-status-dashboard/config.json"
+            - paragraph [ref=e232]: "Developer watched ports are stored in `developer.watchedPorts` inside the local config file."
+    - region "Live monitoring" [ref=e233]:
+      - generic [ref=e234]:
+        - generic [ref=e235]:
+          - paragraph [ref=e236]: Monitoring
+          - heading "Live monitoring" [level=2] [ref=e237]
+        - paragraph [ref=e238]: Operational telemetry remains visible by default with calmer grouping and reduced visual competition.
+      - generic [ref=e239]:
+        - article [ref=e240]:
+          - heading "CPU activity" [level=2] [ref=e242]
+          - generic [ref=e243]:
+            - generic [ref=e244]:
+              - paragraph [ref=e245]: Total usage
+              - progressbar "Total CPU activity" [ref=e246]
+              - paragraph [ref=e247]: Total activity 12.9% across 24 cores.
+            - generic [ref=e248]:
+              - paragraph [ref=e249]: Per-core
+              - generic [ref=e416]:
+                - generic [ref=e785]:
+                  - generic [ref=e786]: Core 0
+                  - strong [ref=e787]: 28.6%
+                - generic [ref=e788]:
+                  - generic [ref=e789]: Core 1
+                  - strong [ref=e790]: 68.6%
+                - generic [ref=e791]:
+                  - generic [ref=e792]: Core 2
+                  - strong [ref=e793]: 22.2%
+                - generic [ref=e794]:
+                  - generic [ref=e795]: Core 3
+                  - strong [ref=e796]: 18.9%
+                - generic [ref=e797]:
+                  - generic [ref=e798]: Core 4
+                  - strong [ref=e799]: 11.1%
+                - generic [ref=e800]:
+                  - generic [ref=e801]: Core 5
+                  - strong [ref=e802]: 10.8%
+                - generic [ref=e803]:
+                  - generic [ref=e804]: Core 6
+                  - strong [ref=e805]: 29.7%
+                - generic [ref=e806]:
+                  - generic [ref=e807]: Core 7
+                  - strong [ref=e808]: 8.6%
+                - generic [ref=e809]:
+                  - generic [ref=e810]: Core 8
+                  - strong [ref=e811]: 20.6%
+                - generic [ref=e812]:
+                  - generic [ref=e813]: Core 9
+                  - strong [ref=e814]: 5.9%
+                - generic [ref=e815]:
+                  - generic [ref=e816]: Core 10
+                  - strong [ref=e817]: 8.6%
+                - generic [ref=e818]:
+                  - generic [ref=e819]: Core 11
+                  - strong [ref=e820]: 11.1%
+                - generic [ref=e821]:
+                  - generic [ref=e822]: Core 12
+                  - strong [ref=e823]: 2.8%
+                - generic [ref=e824]:
+                  - generic [ref=e825]: Core 13
+                  - strong [ref=e826]: 2.7%
+                - generic [ref=e827]:
+                  - generic [ref=e828]: Core 14
+                  - strong [ref=e829]: 16.7%
+                - generic [ref=e830]:
+                  - generic [ref=e831]: Core 15
+                  - strong [ref=e832]: 2.7%
+                - generic [ref=e833]:
+                  - generic [ref=e834]: Core 16
+                  - strong [ref=e835]: 5.4%
+                - generic [ref=e836]:
+                  - generic [ref=e837]: Core 17
+                  - strong [ref=e838]: 2.8%
+                - generic [ref=e839]:
+                  - generic [ref=e840]: Core 18
+                  - strong [ref=e841]: 8.1%
+                - generic [ref=e842]:
+                  - generic [ref=e843]: Core 19
+                  - strong [ref=e844]: 0.0%
+                - generic [ref=e845]:
+                  - generic [ref=e846]: Core 20
+                  - strong [ref=e847]: 0.0%
+                - generic [ref=e848]:
+                  - generic [ref=e849]: Core 21
+                  - strong [ref=e850]: 5.6%
+                - generic [ref=e851]:
+                  - generic [ref=e852]: Core 22
+                  - strong [ref=e853]: 0.0%
+                - generic [ref=e854]:
+                  - generic [ref=e855]: Core 23
+                  - strong [ref=e856]: 5.4%
+            - generic [ref=e250]:
+              - generic [ref=e251]:
+                - generic [ref=e252]:
+                  - paragraph [ref=e253]: Thermal detail
+                  - paragraph [ref=e254]: 49.2°C max • Per-core sensors unavailable • 4 CPU sensors
+                - generic [ref=e255]: "Tctl: 47.2°C"
+              - generic [ref=e857]:
+                - generic [ref=e858]:
+                  - text: CPU package
+                  - generic [ref=e859]: k10temp-pci-00c3
+                - strong [ref=e860]: 47.2°C
+        - article [ref=e256]:
+          - heading "Network I/O" [level=2] [ref=e258]
+          - table [ref=e260]:
+            - rowgroup [ref=e261]:
+              - row "Interface Type Download Upload" [ref=e262]:
+                - columnheader "Interface" [ref=e263]
+                - columnheader "Type" [ref=e264]
+                - columnheader "Download" [ref=e265]
+                - columnheader "Upload" [ref=e266]
+            - rowgroup [ref=e494]:
+              - row "br-c4c6959757fc container 1.5 KB/s 2.9 KB/s" [ref=e861]:
+                - cell "br-c4c6959757fc" [ref=e862]
+                - cell "container" [ref=e863]
+                - cell "1.5 KB/s" [ref=e864]
+                - cell "2.9 KB/s" [ref=e865]
+              - row "docker0 container 0.0 B/s 0.0 B/s" [ref=e866]:
+                - cell "docker0" [ref=e867]
+                - cell "container" [ref=e868]
+                - cell "0.0 B/s" [ref=e869]
+                - cell "0.0 B/s" [ref=e870]
+              - row "enp39s0 physical 772.6 B/s 257.5 B/s" [ref=e871]:
+                - cell "enp39s0" [ref=e872]
+                - cell "physical" [ref=e873]
+                - cell "772.6 B/s" [ref=e874]
+                - cell "257.5 B/s" [ref=e875]
+              - row "veth1340f3b container 767.1 B/s 1.5 KB/s" [ref=e876]:
+                - cell "veth1340f3b" [ref=e877]
+                - cell "container" [ref=e878]
+                - cell "767.1 B/s" [ref=e879]
+                - cell "1.5 KB/s" [ref=e880]
+              - row "veth2889c40 container 1.1 KB/s 1.5 KB/s" [ref=e881]:
+                - cell "veth2889c40" [ref=e882]
+                - cell "container" [ref=e883]
+                - cell "1.1 KB/s" [ref=e884]
+                - cell "1.5 KB/s" [ref=e885]
+              - row "wlan0 wireless 0.0 B/s 0.0 B/s" [ref=e886]:
+                - cell "wlan0" [ref=e887]
+                - cell "wireless" [ref=e888]
+                - cell "0.0 B/s" [ref=e889]
+                - cell "0.0 B/s" [ref=e890]
+        - article [ref=e267]:
+          - generic [ref=e268]:
+            - generic [ref=e269]:
+              - heading "Ping Monitor" [level=2] [ref=e270]
+              - paragraph [ref=e271]: 3/3 targets reachable • 0 unreachable
+            - generic [ref=e272]: "Cache: 7s old • 30s ttl • 01.05.2026 06:27:02"
+          - table [ref=e274]:
+            - rowgroup [ref=e275]:
+              - row "Label Host Status Detail" [ref=e276]:
+                - columnheader "Label" [ref=e277]
+                - columnheader "Host" [ref=e278]
+                - columnheader "Status" [ref=e279]
+                - columnheader "Detail" [ref=e280]
+            - rowgroup [ref=e525]:
+              - row "Loopback IPv4 127.0.0.1 reachable Reply in 1.71 ms • 1.71 ms" [ref=e891]:
+                - cell "Loopback IPv4" [ref=e892]
+                - cell "127.0.0.1" [ref=e893]
+                - cell "reachable" [ref=e894]:
+                  - generic [ref=e895]: reachable
+                - cell "Reply in 1.71 ms • 1.71 ms" [ref=e896]
+              - row "Localhost localhost reachable Reply in 2.28 ms • 2.28 ms" [ref=e897]:
+                - cell "Localhost" [ref=e898]
+                - cell "localhost" [ref=e899]
+                - cell "reachable" [ref=e900]:
+                  - generic [ref=e901]: reachable
+                - cell "Reply in 2.28 ms • 2.28 ms" [ref=e902]
+              - row "Loopback IPv6 ::1 reachable Reply in 1.71 ms • 1.71 ms" [ref=e903]:
+                - cell "Loopback IPv6" [ref=e904]
+                - cell "::1" [ref=e905]
+                - cell "reachable" [ref=e906]:
+                  - generic [ref=e907]: reachable
+                - cell "Reply in 1.71 ms • 1.71 ms" [ref=e908]
+        - article [ref=e281]:
+          - heading "Disk I/O" [level=2] [ref=e283]
+          - table [ref=e285]:
+            - rowgroup [ref=e286]:
+              - row "Disk Model Read Write Busy" [ref=e287]:
+                - columnheader "Disk" [ref=e288]
+                - columnheader "Model" [ref=e289]
+                - columnheader "Read" [ref=e290]
+                - columnheader "Write" [ref=e291]
+                - columnheader "Busy" [ref=e292]
+            - rowgroup [ref=e544]:
+              - row "nvme0n1 CT1000P5SSD8 0.0 B/s 0.0 B/s 0.0%" [ref=e909]:
+                - cell "nvme0n1" [ref=e910]
+                - cell "CT1000P5SSD8" [ref=e911]
+                - cell "0.0 B/s" [ref=e912]
+                - cell "0.0 B/s" [ref=e913]
+                - cell "0.0%" [ref=e914]
+              - row "nvme1n1 CT1000P5SSD8 0.0 B/s 0.0 B/s 0.0%" [ref=e915]:
+                - cell "nvme1n1" [ref=e916]
+                - cell "CT1000P5SSD8" [ref=e917]
+                - cell "0.0 B/s" [ref=e918]
+                - cell "0.0 B/s" [ref=e919]
+                - cell "0.0%" [ref=e920]
+              - row "sda WDC WD10EZEX-00BBHA0 0.0 B/s 0.0 B/s 0.0%" [ref=e921]:
+                - cell "sda" [ref=e922]
+                - cell "WDC WD10EZEX-00BBHA0" [ref=e923]
+                - cell "0.0 B/s" [ref=e924]
+                - cell "0.0 B/s" [ref=e925]
+                - cell "0.0%" [ref=e926]
+              - row "sdb WDC WD20EZBX-00AYRA0 0.0 B/s 0.0 B/s 0.0%" [ref=e927]:
+                - cell "sdb" [ref=e928]
+                - cell "WDC WD20EZBX-00AYRA0" [ref=e929]
+                - cell "0.0 B/s" [ref=e930]
+                - cell "0.0 B/s" [ref=e931]
+                - cell "0.0%" [ref=e932]
+        - article [ref=e293]:
+          - heading "Temperatures" [level=2] [ref=e295]
+          - table [ref=e297]:
+            - rowgroup [ref=e298]:
+              - row "Category Label Chip Value" [ref=e299]:
+                - columnheader "Category" [ref=e300]
+                - columnheader "Label" [ref=e301]
+                - columnheader "Chip" [ref=e302]
+                - columnheader "Value" [ref=e303]
+            - rowgroup [ref=e569]:
+              - row "CPU Tccd1 k10temp-pci-00c3 49.2°C" [ref=e933]:
+                - cell "CPU" [ref=e934]
+                - cell "Tccd1" [ref=e935]
+                - cell "k10temp-pci-00c3" [ref=e936]
+                - cell "49.2°C" [ref=e937]
+              - row "CPU Tctl k10temp-pci-00c3 47.2°C" [ref=e938]:
+                - cell "CPU" [ref=e939]
+                - cell "Tctl" [ref=e940]
+                - cell "k10temp-pci-00c3" [ref=e941]
+                - cell "47.2°C" [ref=e942]
+              - row "CPU Tccd2 k10temp-pci-00c3 44.5°C" [ref=e943]:
+                - cell "CPU" [ref=e944]
+                - cell "Tccd2" [ref=e945]
+                - cell "k10temp-pci-00c3" [ref=e946]
+                - cell "44.5°C" [ref=e947]
+              - row "CPU CPUTIN nct6797-isa-0a20 42.0°C" [ref=e948]:
+                - cell "CPU" [ref=e949]
+                - cell "CPUTIN" [ref=e950]
+                - cell "nct6797-isa-0a20" [ref=e951]
+                - cell "42.0°C" [ref=e952]
+              - row "GPU GPU Core NVIDIA GeForce RTX 3080 Ti 48.0°C" [ref=e953]:
+                - cell "GPU" [ref=e954]
+                - cell "GPU Core" [ref=e955]
+                - cell "NVIDIA GeForce RTX 3080 Ti" [ref=e956]
+                - cell "48.0°C" [ref=e957]
+              - row "Memory temp1 jc42-i2c-5-1a 47.9°C" [ref=e958]:
+                - cell "Memory" [ref=e959]
+                - cell "temp1" [ref=e960]
+                - cell "jc42-i2c-5-1a" [ref=e961]
+                - cell "47.9°C" [ref=e962]
+              - row "Memory temp1 jc42-i2c-5-1b 46.7°C" [ref=e963]:
+                - cell "Memory" [ref=e964]
+                - cell "temp1" [ref=e965]
+                - cell "jc42-i2c-5-1b" [ref=e966]
+                - cell "46.7°C" [ref=e967]
+              - row "Motherboard AUXTIN2 nct6797-isa-0a20 62.0°C" [ref=e968]:
+                - cell "Motherboard" [ref=e969]
+                - cell "AUXTIN2" [ref=e970]
+                - cell "nct6797-isa-0a20" [ref=e971]
+                - cell "62.0°C" [ref=e972]
+              - row "Motherboard AUXTIN0 nct6797-isa-0a20 53.0°C" [ref=e973]:
+                - cell "Motherboard" [ref=e974]
+                - cell "AUXTIN0" [ref=e975]
+                - cell "nct6797-isa-0a20" [ref=e976]
+                - cell "53.0°C" [ref=e977]
+              - row "Motherboard TSI0_TEMP nct6797-isa-0a20 46.9°C" [ref=e978]:
+                - cell "Motherboard" [ref=e979]
+                - cell "TSI0_TEMP" [ref=e980]
+                - cell "nct6797-isa-0a20" [ref=e981]
+                - cell "46.9°C" [ref=e982]
+              - row "Motherboard SMBUSMASTER 0 nct6797-isa-0a20 46.5°C" [ref=e983]:
+                - cell "Motherboard" [ref=e984]
+                - cell "SMBUSMASTER 0" [ref=e985]
+                - cell "nct6797-isa-0a20" [ref=e986]
+                - cell "46.5°C" [ref=e987]
+              - row "Motherboard SYSTIN nct6797-isa-0a20 39.0°C" [ref=e988]:
+                - cell "Motherboard" [ref=e989]
+                - cell "SYSTIN" [ref=e990]
+                - cell "nct6797-isa-0a20" [ref=e991]
+                - cell "39.0°C" [ref=e992]
+              - row "Storage Composite nvme-pci-2200 56.9°C" [ref=e993]:
+                - cell "Storage" [ref=e994]
+                - cell "Composite" [ref=e995]
+                - cell "nvme-pci-2200" [ref=e996]
+                - cell "56.9°C" [ref=e997]
+              - row "Storage Sensor 1 nvme-pci-2200 56.9°C" [ref=e998]:
+                - cell "Storage" [ref=e999]
+                - cell "Sensor 1" [ref=e1000]
+                - cell "nvme-pci-2200" [ref=e1001]
+                - cell "56.9°C" [ref=e1002]
+              - row "Storage Sensor 2 nvme-pci-0100 56.9°C" [ref=e1003]:
+                - cell "Storage" [ref=e1004]
+                - cell "Sensor 2" [ref=e1005]
+                - cell "nvme-pci-0100" [ref=e1006]
+                - cell "56.9°C" [ref=e1007]
+              - row "Storage Composite nvme-pci-0100 50.9°C" [ref=e1008]:
+                - cell "Storage" [ref=e1009]
+                - cell "Composite" [ref=e1010]
+                - cell "nvme-pci-0100" [ref=e1011]
+                - cell "50.9°C" [ref=e1012]
+              - row "Storage Sensor 1 nvme-pci-0100 50.9°C" [ref=e1013]:
+                - cell "Storage" [ref=e1014]
+                - cell "Sensor 1" [ref=e1015]
+                - cell "nvme-pci-0100" [ref=e1016]
+                - cell "50.9°C" [ref=e1017]
+        - article [ref=e304]:
+          - heading "Disks" [level=2] [ref=e306]
+          - generic [ref=e655]:
+            - article [ref=e1018]:
+              - heading / [level=3] [ref=e1019]
+              - paragraph [ref=e1020]: CT1000P5SSD8 • btrfs
+              - paragraph [ref=e1021]: 70.2 GB used • 859.1 GB free • 931.0 GB total
+              - progressbar / [ref=e1022]
+            - article [ref=e1024]:
+              - heading "/boot/efi" [level=3] [ref=e1025]
+              - paragraph [ref=e1026]: CT1000P5SSD8 • vfat
+              - paragraph [ref=e1027]: 668.0 KB used • 510.3 MB free • 511.0 MB total
+              - progressbar "/boot/efi" [ref=e1028]
+        - article [ref=e307]:
+          - heading "Top processes" [level=2] [ref=e309]
+          - table [ref=e311]:
+            - rowgroup [ref=e312]:
+              - row "PID Command CPU RAM Swap VRAM RAM % Inspect" [ref=e313]:
+                - columnheader "PID" [ref=e314]
+                - columnheader "Command" [ref=e315]
+                - columnheader "CPU" [ref=e316]
+                - columnheader "RAM" [ref=e317]
+                - columnheader "Swap" [ref=e318]
+                - columnheader "VRAM" [ref=e319]
+                - columnheader "RAM %" [ref=e320]
+                - columnheader "Inspect" [ref=e321]
+            - rowgroup [ref=e668]:
+              - row "9710 opencode 39.2% 910.2 MB 0.0 B - 2.8% Inspect" [ref=e1030]:
+                - cell "9710" [ref=e1031]
+                - cell "opencode" [ref=e1032]
+                - cell "39.2%" [ref=e1033]
+                - cell "910.2 MB" [ref=e1034]
+                - cell "0.0 B" [ref=e1035]
+                - cell "-" [ref=e1036]
+                - cell "2.8%" [ref=e1037]
+                - cell "Inspect" [ref=e1038]:
+                  - button "Inspect" [ref=e1039] [cursor=pointer]
+              - row "7599 opencode 42.5% 857.9 MB 0.0 B - 2.6% Inspect" [ref=e1040]:
+                - cell "7599" [ref=e1041]
+                - cell "opencode" [ref=e1042]
+                - cell "42.5%" [ref=e1043]
+                - cell "857.9 MB" [ref=e1044]
+                - cell "0.0 B" [ref=e1045]
+                - cell "-" [ref=e1046]
+                - cell "2.6%" [ref=e1047]
+                - cell "Inspect" [ref=e1048]:
+                  - button "Inspect" [ref=e1049] [cursor=pointer]
+              - row "3170 vivaldi-bin 2.8% 568.9 MB 0.0 B - 1.7% Inspect" [ref=e1050]:
+                - cell "3170" [ref=e1051]
+                - cell "vivaldi-bin" [ref=e1052]
+                - cell "2.8%" [ref=e1053]
+                - cell "568.9 MB" [ref=e1054]
+                - cell "0.0 B" [ref=e1055]
+                - cell "-" [ref=e1056]
+                - cell "1.7%" [ref=e1057]
+                - cell "Inspect" [ref=e1058]:
+                  - button "Inspect" [ref=e1059] [cursor=pointer]
+              - row "3446 vivaldi-bin 4.3% 538.1 MB 0.0 B 1383 MiB 1.6% Inspect" [ref=e1060]:
+                - cell "3446" [ref=e1061]
+                - cell "vivaldi-bin" [ref=e1062]
+                - cell "4.3%" [ref=e1063]
+                - cell "538.1 MB" [ref=e1064]
+                - cell "0.0 B" [ref=e1065]
+                - cell "1383 MiB" [ref=e1066]
+                - cell "1.6%" [ref=e1067]
+                - cell "Inspect" [ref=e1068]:
+                  - button "Inspect" [ref=e1069] [cursor=pointer]
+              - row "3418 plasmashell 0.4% 516.2 MB 0.0 B - 1.6% Inspect" [ref=e1070]:
+                - cell "3418" [ref=e1071]
+                - cell "plasmashell" [ref=e1072]
+                - cell "0.4%" [ref=e1073]
+                - cell "516.2 MB" [ref=e1074]
+                - cell "0.0 B" [ref=e1075]
+                - cell "-" [ref=e1076]
+                - cell "1.6%" [ref=e1077]
+                - cell "Inspect" [ref=e1078]:
+                  - button "Inspect" [ref=e1079] [cursor=pointer]
+              - row "5414 vivaldi-bin 3.1% 446.1 MB 0.0 B - 1.3% Inspect" [ref=e1080]:
+                - cell "5414" [ref=e1081]
+                - cell "vivaldi-bin" [ref=e1082]
+                - cell "3.1%" [ref=e1083]
+                - cell "446.1 MB" [ref=e1084]
+                - cell "0.0 B" [ref=e1085]
+                - cell "-" [ref=e1086]
+                - cell "1.3%" [ref=e1087]
+                - cell "Inspect" [ref=e1088]:
+                  - button "Inspect" [ref=e1089] [cursor=pointer]
+              - row "37347 vivaldi-bin 9.9% 435.2 MB 0.0 B - 1.3% Inspect" [ref=e1090]:
+                - cell "37347" [ref=e1091]
+                - cell "vivaldi-bin" [ref=e1092]
+                - cell "9.9%" [ref=e1093]
+                - cell "435.2 MB" [ref=e1094]
+                - cell "0.0 B" [ref=e1095]
+                - cell "-" [ref=e1096]
+                - cell "1.3%" [ref=e1097]
+                - cell "Inspect" [ref=e1098]:
+                  - button "Inspect" [ref=e1099] [cursor=pointer]
+              - row "59275 chrome 12.4% 422.3 MB 0.0 B - 1.3% Inspect" [ref=e1100]:
+                - cell "59275" [ref=e1101]
+                - cell "chrome" [ref=e1102]
+                - cell "12.4%" [ref=e1103]
+                - cell "422.3 MB" [ref=e1104]
+                - cell "0.0 B" [ref=e1105]
+                - cell "-" [ref=e1106]
+                - cell "1.3%" [ref=e1107]
+                - cell "Inspect" [ref=e1108]:
+                  - button "Inspect" [ref=e1109] [cursor=pointer]
+          - generic [ref=e322]:
+            - generic [ref=e323]:
+              - generic [ref=e324]:
+                - heading "Process inspection & safe intervention" [level=3] [ref=e325]
+                - status [ref=e326]: Select a PID from the table to inspect ownership, command line and safe-action eligibility.
+              - button "Lower priority (+5 nice)" [disabled] [ref=e327]
+            - paragraph [ref=e328]: Local-only safe action. The dashboard can only lower priority by increasing nice, and only for allowed user-owned processes. Protected or system processes stay blocked.
+            - generic [ref=e329]:
+              - generic [ref=e330]:
+                - paragraph [ref=e331]: Command line
+                - generic "Selected process command line" [ref=e332]: No process selected.
+              - generic [ref=e333]:
+                - paragraph [ref=e334]: Paths
+                - generic "Selected process paths" [ref=e335]: No process selected.
+    - region "Deep dive, history & diagnostics" [ref=e336]:
+      - generic [ref=e337]:
+        - generic [ref=e338]:
+          - paragraph [ref=e339]: Advanced
+          - heading "Deep dive, history & diagnostics" [level=2] [ref=e340]
+        - paragraph [ref=e341]: Lower-frequency and specialist panels stay available, but start collapsed where they add the most visual density.
+      - generic [ref=e342]:
+        - article [ref=e343]:
+          - generic [ref=e344]:
+            - heading "Swap by process" [level=2] [ref=e345]
+            - button "Show details" [ref=e346] [cursor=pointer]
+        - article [ref=e347]:
+          - heading "Fans & GPU detail" [level=2] [ref=e349]
+          - generic [ref=e350]:
+            - generic [ref=e351]:
+              - heading "Fans" [level=3] [ref=e352]
+              - table [ref=e354]:
+                - rowgroup [ref=e355]:
+                  - row "Label Chip RPM" [ref=e356]:
+                    - columnheader "Label" [ref=e357]
+                    - columnheader "Chip" [ref=e358]
+                    - columnheader "RPM" [ref=e359]
+                - rowgroup [ref=e749]:
+                  - row "fan1 nct6797-isa-0a20 2191 RPM" [ref=e1110]:
+                    - cell "fan1" [ref=e1111]
+                    - cell "nct6797-isa-0a20" [ref=e1112]
+                    - cell "2191 RPM" [ref=e1113]
+                  - row "fan3 nct6797-isa-0a20 1080 RPM" [ref=e1114]:
+                    - cell "fan3" [ref=e1115]
+                    - cell "nct6797-isa-0a20" [ref=e1116]
+                    - cell "1080 RPM" [ref=e1117]
+                  - row "fan4 nct6797-isa-0a20 1032 RPM" [ref=e1118]:
+                    - cell "fan4" [ref=e1119]
+                    - cell "nct6797-isa-0a20" [ref=e1120]
+                    - cell "1032 RPM" [ref=e1121]
+                  - row "fan5 nct6797-isa-0a20 858 RPM" [ref=e1122]:
+                    - cell "fan5" [ref=e1123]
+                    - cell "nct6797-isa-0a20" [ref=e1124]
+                    - cell "858 RPM" [ref=e1125]
+                  - row "fan7 nct6797-isa-0a20 915 RPM" [ref=e1126]:
+                    - cell "fan7" [ref=e1127]
+                    - cell "nct6797-isa-0a20" [ref=e1128]
+                    - cell "915 RPM" [ref=e1129]
+            - generic [ref=e360]:
+              - heading "GPUs" [level=3] [ref=e361]
+              - article [ref=e1130]:
+                - heading "NVIDIA GeForce RTX 3080 Ti" [level=3] [ref=e1131]
+                - paragraph [ref=e1132]: 48°C • 12% utilization
+                - paragraph [ref=e1133]: 2793/12288 MiB VRAM used
+                - progressbar "NVIDIA GeForce RTX 3080 Ti" [ref=e1134]
+            - generic [ref=e362]:
+              - heading "GPU VRAM by process" [level=3] [ref=e363]
+              - table [ref=e365]:
+                - rowgroup [ref=e366]:
+                  - row "GPU PID Process VRAM" [ref=e367]:
+                    - columnheader "GPU" [ref=e368]
+                    - columnheader "PID" [ref=e369]
+                    - columnheader "Process" [ref=e370]
+                    - columnheader "VRAM" [ref=e371]
+                - rowgroup [ref=e777]:
+                  - row "NVIDIA GeForce RTX 3080 Ti 3446 /opt/vivaldi/vivaldi-bin --type=gpu-process --ozone-platform=wayland --render-node-override=/dev/dri/renderD128 --crashpad-handler-pid=3245 --enable-crash-reporter=?stable --change-stack-guard-on-fork=enable --gpu-preferences=UAAAAAAAAAAgAQAEAAAAAAAAAAAAAGAAAQAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAAYAAAAAAAAABgAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAgAAAAAAAAA --running-vivaldi --shared-files --field-trial-handle=3?i?14315641937073116594?10522658681863376279?262144 --disable-features=EyeDropper --variations-seed-version --pseudonymization-salt-handle=7?i?6043306900816732682?6731542892800585536?4 --trace-process-track-uuid=3190708988185955192 1383 MiB" [ref=e1136]:
+                    - cell "NVIDIA GeForce RTX 3080 Ti" [ref=e1137]
+                    - cell "3446" [ref=e1138]
+                    - cell "/opt/vivaldi/vivaldi-bin --type=gpu-process --ozone-platform=wayland --render-node-override=/dev/dri/renderD128 --crashpad-handler-pid=3245 --enable-crash-reporter=?stable --change-stack-guard-on-fork=enable --gpu-preferences=UAAAAAAAAAAgAQAEAAAAAAAAAAAAAGAAAQAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAAYAAAAAAAAABgAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAgAAAAAAAAA --running-vivaldi --shared-files --field-trial-handle=3?i?14315641937073116594?10522658681863376279?262144 --disable-features=EyeDropper --variations-seed-version --pseudonymization-salt-handle=7?i?6043306900816732682?6731542892800585536?4 --trace-process-track-uuid=3190708988185955192" [ref=e1139]
+                    - cell "1383 MiB" [ref=e1140]
+                  - row [ref=e1141]:
+                    - cell "NVIDIA GeForce RTX 3080 Ti" [ref=e1142]
+                    - cell "59335" [ref=e1143]
+                    - cell [ref=e1144]
+                    - cell "142 MiB" [ref=e1145]
+        - article [ref=e372]:
+          - generic [ref=e373]:
+            - heading "History & Trends" [level=2] [ref=e374]
+            - generic [ref=e375]:
+              - generic [ref=e376]: Last 60 minutes • 31 samples
+              - button "Show history" [ref=e377] [cursor=pointer]
+        - article [ref=e378]:
+          - generic [ref=e379]:
+            - heading "Action audit log" [level=2] [ref=e380]
+            - button "Show log" [ref=e381] [cursor=pointer]
+        - article [ref=e382]:
+          - generic [ref=e383]:
+            - generic [ref=e384]:
+              - heading "Diagnostics & Doctor" [level=2] [ref=e385]
+              - paragraph [ref=e386]: Snapshot at 01.05.2026 06:27:09
+            - generic [ref=e387]:
+              - generic [ref=e388]:
+                - text: Health
+                - strong [ref=e389]: ok
+              - button "Show diagnostics" [ref=e390] [cursor=pointer]
+        - article [ref=e391]:
+          - generic [ref=e392]:
+            - generic [ref=e393]:
+              - heading "Developer Status" [level=2] [ref=e394]
+              - paragraph [ref=e395]: 3/6 watched ports open • 4/7 services active
+            - button "Show developer status" [ref=e396] [cursor=pointer]
+        - article [ref=e397]:
+          - generic [ref=e398]:
+            - generic [ref=e399]:
+              - heading "Host Overview & Network Exposure" [level=2] [ref=e400]
+              - paragraph [ref=e401]: berkay-cachyos • CachyOS • kernel 7.0.2-2-cachyos • 30 listeners • 12 local-only • 18 network-visible • 0 established
+            - button "Show details" [ref=e402] [cursor=pointer]
+        - article [ref=e403]:
+          - generic [ref=e404]:
+            - generic [ref=e405]:
+              - heading "Agent Heartbeat" [level=2] [ref=e406]
+              - paragraph [ref=e407]: No local heartbeats received yet.
+            - button "Show heartbeat" [ref=e408] [cursor=pointer]

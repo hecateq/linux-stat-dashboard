@@ -1,0 +1,23 @@
+{
+  "KPackageStructure": "Plasma/Applet",
+  "KPlugin": {
+    "Authors": [
+      {
+        "Name": "Hephaestus"
+      }
+    ],
+    "Category": "System Information",
+    "Description": "Desktop widget for the local Linux Status Dashboard backend on port 3580.",
+    "FormFactors": [
+      "desktop"
+    ],
+    "Icon": "utilities-system-monitor",
+    "Id": "com.berkay.linuxstatuswidget",
+    "License": "MIT",
+    "Name": "Linux Status Widget",
+    "Version": "1.0.0",
+    "Website": "http://127.0.0.1:3580"
+  },
+  "X-Plasma-API": "declarativeappletscript",
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

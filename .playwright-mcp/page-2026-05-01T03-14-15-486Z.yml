@@ -1,0 +1,336 @@
+- generic [ref=e1]:
+  - link "Skip to dashboard content" [ref=e2] [cursor=pointer]:
+    - /url: "#main-content"
+  - status [ref=e3]
+  - main [ref=e4]:
+    - generic "Linux Status Dashboard" [ref=e5]:
+      - generic [ref=e6]:
+        - paragraph [ref=e7]: Local monitoring and control center
+        - heading "Linux Status Dashboard" [level=1] [ref=e8]
+        - paragraph [ref=e9]: Temperature, CPU activity, network traffic, fan control, alerts and audit history from one local dashboard.
+      - generic "Current dashboard status" [ref=e10]:
+        - generic [ref=e11]:
+          - text: Host
+          - strong [ref=e12]: berkay-cachyos
+        - generic [ref=e13]:
+          - text: Refresh
+          - strong [ref=e14]: 5s
+        - status [ref=e15]:
+          - text: Status
+          - strong [ref=e16]: excellent
+    - region "Status-first summary" [ref=e17]:
+      - generic [ref=e18]:
+        - generic [ref=e19]:
+          - paragraph [ref=e20]: Overview
+          - heading "Status-first summary" [level=2] [ref=e21]
+        - paragraph [ref=e22]: Key health, compute, memory, GPU, and network signals at a glance.
+      - region "System summary cards" [ref=e23]:
+        - article [ref=e24]:
+          - text: Health score
+          - strong [ref=e25]: 100/100
+          - text: System metrics are within normal local bounds.
+        - article [ref=e26]:
+          - text: Uptime
+          - strong [ref=e27]: 18m 5s
+          - text: "Load: 1.7 / 1.81 / 1.17 • 24 cores"
+        - article [ref=e28]:
+          - text: CPU activity
+          - strong [ref=e29]: 8.6%
+          - text: "Frequency: 3231 MHz • Package 46.4°C"
+        - article [ref=e30]:
+          - text: RAM
+          - strong [ref=e31]: 32.1%
+          - text: Used 10.0 GB • Available 21.2 GB
+        - article [ref=e32]:
+          - text: Swap
+          - strong [ref=e33]: 0.0%
+          - text: 208.0 KB / 31.3 GB
+        - article [ref=e34]:
+          - text: GPU
+          - strong [ref=e35]: 49°C
+          - text: NVIDIA GeForce RTX 3080 Ti • 12% util • 1649/12288 MiB
+        - article [ref=e36]:
+          - text: Network I/O
+          - strong [ref=e37]: 75.8 KB/s ↓
+          - text: enp39s0 • 13.6 KB/s ↑
+        - article [ref=e38]:
+          - text: Host exposure
+          - strong [ref=e39]: 13 visible
+          - text: 13 network-visible listeners detected; firewall status is unknown.
+    - region "Alerts & Notes" [ref=e40]:
+      - generic [ref=e41]:
+        - generic [ref=e42]:
+          - heading "Alerts & Notes" [level=2] [ref=e43]
+          - paragraph [ref=e44]: Active issues and collection notes are grouped here first so they do not get lost below the fold.
+        - status [ref=e45]: "Last updated: 01.05.2026 06:14:13"
+      - generic [ref=e256]:
+        - list [ref=e257]:
+          - listitem [ref=e424]: No immediate pressure detected. Metrics are within a normal range.
+        - list [ref=e259]:
+          - listitem [ref=e425]: Live sensor collection looks healthy.
+    - region "Control & preferences" [ref=e46]:
+      - generic [ref=e47]:
+        - generic [ref=e48]:
+          - paragraph [ref=e49]: Controls
+          - heading "Control & preferences" [level=2] [ref=e50]
+        - paragraph [ref=e51]: Frequently used controls stay visible. Dense configuration stays available but collapsed by default.
+      - generic [ref=e52]:
+        - article [ref=e53]:
+          - generic [ref=e54]:
+            - generic [ref=e55]:
+              - heading "GPU fan control" [level=2] [ref=e56]
+              - status [ref=e57]: "Authorization required, but no authorization protocol specified ERROR: The control display is undefined; please run `nvidia-settings --help` for usage information."
+            - generic [ref=e58]:
+              - text: Mode
+              - strong [ref=e59]: Read only
+          - generic [ref=e60]:
+            - generic [ref=e61]: "Profile: Curve"
+            - generic [ref=e62]: "Range: 35–90%"
+          - generic [ref=e63]:
+            - button "Curve" [disabled] [ref=e64]
+            - button "Silent" [disabled] [ref=e65]
+            - button "Balanced" [disabled] [ref=e66]
+            - button "Performance" [disabled] [ref=e67]
+            - button "Extreme" [disabled] [ref=e68]
+          - generic [ref=e69]:
+            - generic [ref=e70]: Manual fan speed
+            - strong [ref=e71]: 50%
+          - slider "Manual fan speed 50%" [disabled] [ref=e261]: "50"
+          - paragraph [ref=e73]: Choose a named profile for quick switching, or drag the slider to create a custom manual speed. The backend write happens when you release the slider.
+          - generic [ref=e262]:
+            - strong [ref=e426]: Fan writes are blocked.
+            - text: "Authorization required, but no authorization protocol specified ERROR: The control display is undefined; please run `nvidia-settings --help` for usage information."
+            - text: To enable manual fan control, ensure
+            - code [ref=e427]: sudo -n nvidia-settings
+            - text: works without a password prompt. You may need to adjust your sudoers configuration or polkit rules for NVIDIA settings access.
+        - article [ref=e74]:
+          - generic [ref=e75]:
+            - generic [ref=e76]:
+              - heading "Persistent settings" [level=2] [ref=e77]
+              - paragraph [ref=e78]: Saved in the local config file and reused by the backend on the next refresh.
+            - button "Hide settings" [expanded] [active] [ref=e428] [cursor=pointer]
+          - generic [ref=e429]:
+            - button "Save settings" [ref=e431] [cursor=pointer]
+            - generic [ref=e432]:
+              - generic [ref=e433]:
+                - generic [ref=e434]: Refresh (seconds)
+                - spinbutton "Refresh (seconds)" [ref=e435]: "5"
+              - generic [ref=e436]:
+                - generic [ref=e437]: GPU warning
+                - spinbutton "GPU warning" [ref=e438]: "75"
+              - generic [ref=e439]:
+                - generic [ref=e440]: GPU critical
+                - spinbutton "GPU critical" [ref=e441]: "85"
+              - generic [ref=e442]:
+                - generic [ref=e443]: CPU warning
+                - spinbutton "CPU warning" [ref=e444]: "80"
+              - generic [ref=e445]:
+                - generic [ref=e446]: Memory warning
+                - spinbutton "Memory warning" [ref=e447]: "80"
+              - generic [ref=e448]:
+                - generic [ref=e449]: Disk warning
+                - spinbutton "Disk warning" [ref=e450]: "85"
+            - generic [ref=e451]:
+              - checkbox "Allow advanced manual fan range (25–100%)" [ref=e452]
+              - generic [ref=e453]: Allow advanced manual fan range (25–100%)
+            - generic [ref=e454]:
+              - heading "Dashboard layout" [level=3] [ref=e455]
+              - generic [ref=e456]:
+                - generic [ref=e457] [cursor=pointer]:
+                  - radio "Normal (grid)" [checked] [ref=e458]
+                  - generic [ref=e459]: Normal (grid)
+                - generic [ref=e460] [cursor=pointer]:
+                  - radio "Vertical (single column)" [ref=e461]
+                  - generic [ref=e462]: Vertical (single column)
+              - paragraph [ref=e463]: Visible cards
+              - generic [ref=e464]:
+                - generic [ref=e465]:
+                  - checkbox "Summary cards" [checked] [ref=e466]
+                  - generic [ref=e467]: Summary cards
+                - generic [ref=e468]:
+                  - checkbox "Alerts & notes" [checked] [ref=e469]
+                  - generic [ref=e470]: Alerts & notes
+                - generic [ref=e471]:
+                  - checkbox "CPU activity" [checked] [ref=e472]
+                  - generic [ref=e473]: CPU activity
+                - generic [ref=e474]:
+                  - checkbox "Network I/O" [ref=e475]
+                  - generic [ref=e476]: Network I/O
+                - generic [ref=e477]:
+                  - checkbox "Ping monitor" [ref=e478]
+                  - generic [ref=e479]: Ping monitor
+                - generic [ref=e480]:
+                  - checkbox "Disk I/O" [ref=e481]
+                  - generic [ref=e482]: Disk I/O
+                - generic [ref=e483]:
+                  - checkbox "Developer status" [ref=e484]
+                  - generic [ref=e485]: Developer status
+                - generic [ref=e486]:
+                  - checkbox "Agent heartbeat" [ref=e487]
+                  - generic [ref=e488]: Agent heartbeat
+                - generic [ref=e489]:
+                  - checkbox "Temperatures" [ref=e490]
+                  - generic [ref=e491]: Temperatures
+                - generic [ref=e492]:
+                  - checkbox "Disks" [ref=e493]
+                  - generic [ref=e494]: Disks
+                - generic [ref=e495]:
+                  - checkbox "Top processes" [ref=e496]
+                  - generic [ref=e497]: Top processes
+                - generic [ref=e498]:
+                  - checkbox "Swap by process" [ref=e499]
+                  - generic [ref=e500]: Swap by process
+                - generic [ref=e501]:
+                  - checkbox "Fans & GPU detail" [ref=e502]
+                  - generic [ref=e503]: Fans & GPU detail
+                - generic [ref=e504]:
+                  - checkbox "History & trends" [ref=e505]
+                  - generic [ref=e506]: History & trends
+                - generic [ref=e507]:
+                  - checkbox "Action audit log" [ref=e508]
+                  - generic [ref=e509]: Action audit log
+                - generic [ref=e510]:
+                  - checkbox "Diagnostics & doctor" [ref=e511]
+                  - generic [ref=e512]: Diagnostics & doctor
+                - generic [ref=e513]:
+                  - checkbox "Host Overview" [ref=e514]
+                  - generic [ref=e515]: Host Overview
+            - generic [ref=e516]:
+              - heading "Widget layout" [level=3] [ref=e517]
+              - generic [ref=e518]:
+                - generic [ref=e519] [cursor=pointer]:
+                  - radio "Normal widget" [checked] [ref=e520]
+                  - generic [ref=e521]: Normal widget
+                - generic [ref=e522] [cursor=pointer]:
+                  - radio "Vertical widget" [ref=e523]
+                  - generic [ref=e524]: Vertical widget
+              - paragraph [ref=e525]: Visible widget blocks
+              - generic [ref=e526]:
+                - generic [ref=e527]:
+                  - checkbox "Summary" [checked] [ref=e528]
+                  - generic [ref=e529]: Summary
+                - generic [ref=e530]:
+                  - checkbox "CPU tile" [checked] [ref=e531]
+                  - generic [ref=e532]: CPU tile
+                - generic [ref=e533]:
+                  - checkbox "Memory tile" [checked] [ref=e534]
+                  - generic [ref=e535]: Memory tile
+                - generic [ref=e536]:
+                  - checkbox "GPU tile" [ref=e537]
+                  - generic [ref=e538]: GPU tile
+                - generic [ref=e539]:
+                  - checkbox "Disk tile" [ref=e540]
+                  - generic [ref=e541]: Disk tile
+                - generic [ref=e542]:
+                  - checkbox "Fan control" [ref=e543]
+                  - generic [ref=e544]: Fan control
+                - generic [ref=e545]:
+                  - checkbox "Status bar" [ref=e546]
+                  - generic [ref=e547]: Status bar
+            - status [ref=e548]: "Config path: /home/berkay/.config/linux-status-dashboard/config.json"
+            - paragraph [ref=e549]: "Developer watched ports are stored in `developer.watchedPorts` inside the local config file."
+    - region "Live monitoring" [ref=e80]:
+      - generic [ref=e81]:
+        - generic [ref=e82]:
+          - paragraph [ref=e83]: Monitoring
+          - heading "Live monitoring" [level=2] [ref=e84]
+        - paragraph [ref=e85]: Operational telemetry remains visible by default with calmer grouping and reduced visual competition.
+      - article [ref=e87]:
+        - heading "CPU activity" [level=2] [ref=e89]
+        - generic [ref=e90]:
+          - generic [ref=e91]:
+            - paragraph [ref=e92]: Total usage
+            - progressbar "Total CPU activity" [ref=e93]
+            - paragraph [ref=e94]: Total activity 8.6% across 24 cores.
+          - generic [ref=e95]:
+            - paragraph [ref=e96]: Per-core
+            - generic [ref=e266]:
+              - generic [ref=e550]:
+                - generic [ref=e551]: Core 0
+                - strong [ref=e552]: 27.1%
+              - generic [ref=e553]:
+                - generic [ref=e554]: Core 1
+                - strong [ref=e555]: 29.0%
+              - generic [ref=e556]:
+                - generic [ref=e557]: Core 2
+                - strong [ref=e558]: 16.8%
+              - generic [ref=e559]:
+                - generic [ref=e560]: Core 3
+                - strong [ref=e561]: 9.5%
+              - generic [ref=e562]:
+                - generic [ref=e563]: Core 4
+                - strong [ref=e564]: 12.1%
+              - generic [ref=e565]:
+                - generic [ref=e566]: Core 5
+                - strong [ref=e567]: 7.2%
+              - generic [ref=e568]:
+                - generic [ref=e569]: Core 6
+                - strong [ref=e570]: 14.7%
+              - generic [ref=e571]:
+                - generic [ref=e572]: Core 7
+                - strong [ref=e573]: 12.4%
+              - generic [ref=e574]:
+                - generic [ref=e575]: Core 8
+                - strong [ref=e576]: 16.0%
+              - generic [ref=e577]:
+                - generic [ref=e578]: Core 9
+                - strong [ref=e579]: 11.2%
+              - generic [ref=e580]:
+                - generic [ref=e581]: Core 10
+                - strong [ref=e582]: 7.3%
+              - generic [ref=e583]:
+                - generic [ref=e584]: Core 11
+                - strong [ref=e585]: 13.1%
+              - generic [ref=e586]:
+                - generic [ref=e587]: Core 12
+                - strong [ref=e588]: 6.2%
+              - generic [ref=e589]:
+                - generic [ref=e590]: Core 13
+                - strong [ref=e591]: 0.0%
+              - generic [ref=e592]:
+                - generic [ref=e593]: Core 14
+                - strong [ref=e594]: 3.1%
+              - generic [ref=e595]:
+                - generic [ref=e596]: Core 15
+                - strong [ref=e597]: 3.1%
+              - generic [ref=e598]:
+                - generic [ref=e599]: Core 16
+                - strong [ref=e600]: 2.1%
+              - generic [ref=e601]:
+                - generic [ref=e602]: Core 17
+                - strong [ref=e603]: 1.0%
+              - generic [ref=e604]:
+                - generic [ref=e605]: Core 18
+                - strong [ref=e606]: 2.0%
+              - generic [ref=e607]:
+                - generic [ref=e608]: Core 19
+                - strong [ref=e609]: 1.0%
+              - generic [ref=e610]:
+                - generic [ref=e611]: Core 20
+                - strong [ref=e612]: 2.1%
+              - generic [ref=e613]:
+                - generic [ref=e614]: Core 21
+                - strong [ref=e615]: 2.0%
+              - generic [ref=e616]:
+                - generic [ref=e617]: Core 22
+                - strong [ref=e618]: 2.1%
+              - generic [ref=e619]:
+                - generic [ref=e620]: Core 23
+                - strong [ref=e621]: 2.1%
+          - generic [ref=e97]:
+            - generic [ref=e98]:
+              - generic [ref=e99]:
+                - paragraph [ref=e100]: Thermal detail
+                - paragraph [ref=e101]: 46.4°C max • Per-core sensors unavailable • 4 CPU sensors
+              - generic [ref=e102]: "Tctl: 46.4°C"
+            - generic [ref=e622]:
+              - generic [ref=e623]:
+                - text: CPU package
+                - generic [ref=e624]: k10temp-pci-00c3
+              - strong [ref=e625]: 46.4°C
+    - region "Deep dive, history & diagnostics" [ref=e183]:
+      - generic [ref=e184]:
+        - generic [ref=e185]:
+          - paragraph [ref=e186]: Advanced
+          - heading "Deep dive, history & diagnostics" [level=2] [ref=e187]
+        - paragraph [ref=e188]: Lower-frequency and specialist panels stay available, but start collapsed where they add the most visual density.

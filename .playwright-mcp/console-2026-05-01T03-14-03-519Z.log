@@ -1,0 +1,1 @@
+[   75266ms] [ERROR] Failed to load resource: net::ERR_EMPTY_RESPONSE @ http://127.0.0.1:3580/api/metrics:0
