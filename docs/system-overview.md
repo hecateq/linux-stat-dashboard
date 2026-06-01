@@ -124,8 +124,8 @@ Masaüstüne pinlenebilen widget iki mod sunar:
 
 ## 8. Test ve Doğrulama
 
-Mevcut 86 testlik unittest paketi `tests/test_monitoring_wave.py` altında toplanmıştır:
+Toplam 109 testlik unittest paketi `tests/test_monitoring_wave.py` altında toplanmıştır:
 ```bash
 python3 -m unittest tests.test_monitoring_wave -v
 ```
-Bu testler API endpoint korumalarını, sanitize mekanizmasını, disk doluluk ve fan curve otomasyon kurallarını sahte handler ve mocks yardımıyla test eder.
+Bu testler API endpoint korumalarını, sanitize mekanizmasını, disk doluluk ve fan curve otomasyon kurallarını, Phase 2 özelliklerini (doctor payload, smart alerts, health score, capability matrix, exposure risk labels, audit log metadata, snapshot export) sahte handler ve mocks yardımıyla test eder.

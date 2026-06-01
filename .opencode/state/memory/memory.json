@@ -1,0 +1,254 @@
+{
+  "schema_version": 2,
+  "manifest_revision": 10,
+  "manifest_updated_at": "2026-06-01T12:20:46.301Z",
+  "updated_by_harness": "opencode",
+  "token_budget": {
+    "total_cost_chars": 8290,
+    "estimated_total_tokens": 2073,
+    "reading_cost": "medium",
+    "recommended_read_order": [
+      "active-context.md",
+      "progress.md",
+      "decisions.md",
+      "tasks.md",
+      "open-questions.md",
+      "file-map.md",
+      "conventions.md",
+      "environment.md",
+      "agent-routing.md"
+    ]
+  },
+  "files": {
+    "active-context.md": {
+      "size_bytes": 355,
+      "last_modified": "2026-06-01T12:20:46.287Z",
+      "content_hash": "bun:3d02ab6b941f3ef4",
+      "summary": "- Sen bu projeyi inceleyen kıdemli bir yazılım mimarı ve teknik denetim ajanısın",
+      "summary_chars": 80,
+      "section_count": 4,
+      "is_placeholder": false,
+      "last_modified_by_agent": null,
+      "last_modified_by_harness": null,
+      "encoding": "utf-8"
+    },
+    "progress.md": {
+      "size_bytes": 173,
+      "last_modified": "2026-06-01T11:09:30.976Z",
+      "content_hash": "bun:ed99036a87a5eee4",
+      "summary": "- Memory bootstrap completed",
+      "summary_chars": 28,
+      "section_count": 3,
+      "is_placeholder": false,
+      "last_modified_by_agent": null,
+      "last_modified_by_harness": null,
+      "encoding": "utf-8"
+    },
+    "tasks.md": {
+      "size_bytes": 154,
+      "last_modified": "2026-06-01T11:09:30.976Z",
+      "content_hash": "bun:e490307b36167149",
+      "summary": "- Populate project-specific context in memory files",
+      "summary_chars": 51,
+      "section_count": 3,
+      "is_placeholder": false,
+      "last_modified_by_agent": null,
+      "last_modified_by_harness": null,
+      "encoding": "utf-8"
+    },
+    "file-map.md": {
+      "size_bytes": 212,
+      "last_modified": "2026-06-01T11:09:30.976Z",
+      "content_hash": "bun:e432a5f0110e9b7b",
+      "summary": "- .opencode/state/memory — project memory files",
+      "summary_chars": 47,
+      "section_count": 3,
+      "is_placeholder": false,
+      "last_modified_by_agent": null,
+      "last_modified_by_harness": null,
+      "encoding": "utf-8"
+    },
+    "decisions.md": {
+      "size_bytes": 210,
+      "last_modified": "2026-06-01T11:09:30.977Z",
+      "content_hash": "bun:4f51682d52223af",
+      "summary": "- Using Hecateq memory system for project state tracking",
+      "summary_chars": 56,
+      "section_count": 3,
+      "is_placeholder": false,
+      "last_modified_by_agent": null,
+      "last_modified_by_harness": null,
+      "encoding": "utf-8"
+    },
+    "agent-routing.md": {
+      "size_bytes": 296,
+      "last_modified": "2026-06-01T11:09:30.977Z",
+      "content_hash": "bun:4d7da8076d46c406",
+      "summary": "- implementation: hephaestus",
+      "summary_chars": 28,
+      "section_count": 4,
+      "is_placeholder": false,
+      "last_modified_by_agent": null,
+      "last_modified_by_harness": null,
+      "encoding": "utf-8"
+    },
+    "quality-history.md": {
+      "size_bytes": 214,
+      "last_modified": "2026-06-01T11:09:30.977Z",
+      "content_hash": "bun:5d574d036ecfa88b",
+      "summary": "- No gates executed yet",
+      "summary_chars": 23,
+      "section_count": 4,
+      "is_placeholder": false,
+      "last_modified_by_agent": null,
+      "last_modified_by_harness": null,
+      "encoding": "utf-8"
+    },
+    "risk-profile.md": {
+      "size_bytes": 207,
+      "last_modified": "2026-06-01T11:09:30.977Z",
+      "content_hash": "bun:67bd2928d9d2faea",
+      "summary": "- .env, secrets/, keys/",
+      "summary_chars": 23,
+      "section_count": 4,
+      "is_placeholder": false,
+      "last_modified_by_agent": null,
+      "last_modified_by_harness": null,
+      "encoding": "utf-8"
+    },
+    "open-questions.md": {
+      "size_bytes": 236,
+      "last_modified": "2026-06-01T11:09:30.977Z",
+      "content_hash": "bun:b6f175ea19637aaf",
+      "summary": "[template placeholder — not yet populated]",
+      "summary_chars": 42,
+      "section_count": 4,
+      "is_placeholder": true,
+      "last_modified_by_agent": null,
+      "last_modified_by_harness": null,
+      "encoding": "utf-8"
+    },
+    "conventions.md": {
+      "size_bytes": 210,
+      "last_modified": "2026-06-01T12:20:46.291Z",
+      "content_hash": "bun:3d071faeec1df0f6",
+      "summary": "[template placeholder — not yet populated]",
+      "summary_chars": 42,
+      "section_count": 6,
+      "is_placeholder": true,
+      "last_modified_by_agent": null,
+      "last_modified_by_harness": null,
+      "encoding": "utf-8"
+    },
+    "environment.md": {
+      "size_bytes": 401,
+      "last_modified": "2026-06-01T12:20:46.292Z",
+      "content_hash": "bun:33a0f5f02285fda",
+      "summary": "[template placeholder — not yet populated]",
+      "summary_chars": 42,
+      "section_count": 7,
+      "is_placeholder": true,
+      "last_modified_by_agent": null,
+      "last_modified_by_harness": null,
+      "encoding": "utf-8"
+    },
+    "glossary.md": {
+      "size_bytes": 69,
+      "last_modified": "2026-06-01T11:09:30.977Z",
+      "content_hash": "bun:4d383d5b12fd821b",
+      "summary": "[template placeholder — not yet populated]",
+      "summary_chars": 42,
+      "section_count": 1,
+      "is_placeholder": true,
+      "last_modified_by_agent": null,
+      "last_modified_by_harness": null,
+      "encoding": "utf-8"
+    },
+    "incidents.md": {
+      "size_bytes": 248,
+      "last_modified": "2026-06-01T11:09:30.977Z",
+      "content_hash": "bun:c01823a7962f9f83",
+      "summary": "[template placeholder — not yet populated]",
+      "summary_chars": 42,
+      "section_count": 3,
+      "is_placeholder": true,
+      "last_modified_by_agent": null,
+      "last_modified_by_harness": null,
+      "encoding": "utf-8"
+    },
+    "decisions.jsonl": {
+      "size_bytes": 5305,
+      "last_modified": "2026-06-01T12:20:46.299Z",
+      "content_hash": "bun:e8fec2519ff26ca8",
+      "summary": "{\"version\":1,\"id\":\"dec-candidate-using-gpt|stack-omftu7\",\"timestamp\":\"2026-06-01T11:09:31.032Z\",\"action\":\"record\",\"ti...",
+      "summary_chars": 120,
+      "section_count": 0,
+      "is_placeholder": false,
+      "last_modified_by_agent": null,
+      "last_modified_by_harness": null,
+      "encoding": "utf-8"
+    }
+  },
+  "required_files": [
+    "active-context.md",
+    "progress.md",
+    "tasks.md",
+    "file-map.md",
+    "decisions.md",
+    "agent-routing.md",
+    "quality-history.md",
+    "risk-profile.md",
+    "open-questions.md",
+    "conventions.md",
+    "environment.md"
+  ],
+  "optional_files": [
+    "glossary.md",
+    "incidents.md"
+  ],
+  "deprecated_files": [],
+  "locks": {
+    "active-context.md": null,
+    "progress.md": null,
+    "tasks.md": null,
+    "file-map.md": null,
+    "decisions.md": null,
+    "agent-routing.md": null,
+    "quality-history.md": null,
+    "risk-profile.md": null,
+    "open-questions.md": null,
+    "conventions.md": null,
+    "environment.md": null
+  },
+  "migrations_applied": [
+    "v1-initial-manifest"
+  ],
+  "harness_timestamps": {
+    "opencode": "2026-06-01T11:09:30.978Z",
+    "claude-code": null,
+    "codex": null,
+    "cli": null
+  },
+  "project_identity": {
+    "project_id": "bun:9401e198b83c3ccd",
+    "project_name": "LinuxStatusProjem",
+    "workspace_kind": "single"
+  },
+  "discovery": {
+    "pointer_file": ".memory-manifest.json",
+    "authoritative_root": ".opencode/state/memory",
+    "continuation_path": ".opencode/state/memory/continuation.json"
+  },
+  "resume": {
+    "continuation_state": "missing",
+    "summary": "",
+    "primary_task_ref": "tasks.md#current",
+    "next_step_hint": "Populate memory files with project context.",
+    "suggested_reads": [
+      "active-context.md",
+      "tasks.md"
+    ],
+    "last_handoff_at": null
+  },
+  "updated_by_session": "ses_17d0a7c57ffeqfQ4SVLE4m4vBp"
+}

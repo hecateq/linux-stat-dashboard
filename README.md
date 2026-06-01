@@ -87,7 +87,7 @@ The backend now creates these local files on demand:
 - `~/.config/linux-status-dashboard/config.json`
 - `~/.local/share/linux-status-dashboard/actions.log`
 
-Short-window metric history is kept in memory only for now; no SQLite database is required yet.
+Short-window metric history is persisted to a JSONL file on disk under `~/.local/share/linux-status-dashboard/history.jsonl` and loaded back on service restart. No SQLite database is required.
 
 ## Diagnostics API
 

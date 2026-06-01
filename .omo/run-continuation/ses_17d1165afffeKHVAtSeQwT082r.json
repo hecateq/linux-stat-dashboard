@@ -1,0 +1,11 @@
+{
+  "sessionID": "ses_17d1165afffeKHVAtSeQwT082r",
+  "updatedAt": "2026-06-01T11:25:44.778Z",
+  "sources": {
+    "background-task": {
+      "state": "active",
+      "reason": "{\"status\":\"DONE\",\"handoff\":\"return_to_caller\",\"signalCount\":1,\"signals\":[{\"signal\":\"tests_passed\",\"payload\":{\"suite\":\"tests.test_monitoring_wave\",\"passed\":86,\"failed\":0,\"duration_seconds\":0.214}}]}",
+      "updatedAt": "2026-06-01T11:25:44.778Z"
+    }
+  }
+}

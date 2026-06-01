@@ -1,0 +1,11 @@
+{
+  "sessionID": "ses_17cf85d5dffeJAhA2ECdv4fuEl",
+  "updatedAt": "2026-06-01T11:53:57.543Z",
+  "sources": {
+    "background-task": {
+      "state": "active",
+      "reason": "{\"status\":null,\"handoff\":\"return_to_caller\",\"signalCount\":1,\"signals\":[{\"signal\":\"python_backend_ready\",\"payload\":{\"endpoints_created\":0,\"tests_written\":false,\"migrations_created\":false}}]}",
+      "updatedAt": "2026-06-01T11:53:57.543Z"
+    }
+  }
+}

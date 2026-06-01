@@ -331,6 +331,15 @@
                   <label class="toggle-row" for="dashboard-card-automation"><input id="dashboard-card-automation" type="checkbox" data-card="automation" checked /><span>Automation &amp; local rules</span></label>
                   <label class="toggle-row" for="dashboard-card-diagnostics"><input id="dashboard-card-diagnostics" type="checkbox" data-card="diagnostics" checked /><span>Diagnostics &amp; doctor</span></label>
                   <label class="toggle-row" for="dashboard-card-host-overview"><input id="dashboard-card-host-overview" type="checkbox" data-card="host_overview" checked /><span>Host Overview</span></label>
+                  <label class="toggle-row" for="dashboard-card-phase2-alerts"><input id="dashboard-card-phase2-alerts" type="checkbox" data-card="phase2_alerts" checked /><span>Active Alerts (Phase 2)</span></label>
+                  <label class="toggle-row" for="dashboard-card-doctor-panel"><input id="dashboard-card-doctor-panel" type="checkbox" data-card="doctor_panel" checked /><span>Doctor &amp; Diagnostics</span></label>
+                  <label class="toggle-row" for="dashboard-card-capability-matrix"><input id="dashboard-card-capability-matrix" type="checkbox" data-card="capability_matrix" checked /><span>Capability Matrix</span></label>
+                  <label class="toggle-row" for="dashboard-card-exposure-risk"><input id="dashboard-card-exposure-risk" type="checkbox" data-card="exposure_risk" checked /><span>Host Exposure Risk Labels</span></label>
+                  <label class="toggle-row" for="dashboard-card-audit-log-status"><input id="dashboard-card-audit-log-status" type="checkbox" data-card="audit_log_status" checked /><span>Audit Log Status</span></label>
+                  <label class="toggle-row" for="dashboard-card-alert-history"><input id="dashboard-card-alert-history" type="checkbox" data-card="alert_history" checked /><span>Alert History</span></label>
+                  <label class="toggle-row" for="dashboard-card-events"><input id="dashboard-card-events" type="checkbox" data-card="events" checked /><span>Recent Events</span></label>
+                  <label class="toggle-row" for="dashboard-card-history-storage-status"><input id="dashboard-card-history-storage-status" type="checkbox" data-card="history_storage_status" checked /><span>History Storage Status</span></label>
+                  <label class="toggle-row" for="dashboard-card-audit-rotation-status"><input id="dashboard-card-audit-rotation-status" type="checkbox" data-card="audit_rotation_status" checked /><span>Audit Rotation Status</span></label>
                 </div>
               </div>
 
@@ -905,6 +914,180 @@
                   <tbody id="heartbeat-rows"></tbody>
                 </table>
               </div>
+            </div>
+          </article>
+
+          <!-- Phase 2 panels -->
+          <article class="panel collapsible-panel" data-panel="phase2_alerts" data-collapsible="phase2_alerts" data-default-collapsed="true">
+            <div class="panel-header">
+              <div>
+                <h2>Active Alerts</h2>
+                <p class="panel-copy" id="phase2-alerts-summary">No active phase 2 alerts.</p>
+              </div>
+              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="phase2-alerts-content">Show alerts</button>
+            </div>
+            <div class="collapsible-content" id="phase2-alerts-content">
+              <div class="diagnostics-section">
+                <ul id="phase2-alerts-list" class="audit-list compact-list"></ul>
+              </div>
+            </div>
+          </article>
+
+          <article class="panel collapsible-panel" data-panel="doctor_panel" data-collapsible="doctor_panel" data-default-collapsed="true">
+            <div class="panel-header">
+              <div>
+                <h2>Doctor &amp; Diagnostics</h2>
+                <p class="panel-copy" id="doctor-panel-summary">Doctor diagnostics overview.</p>
+              </div>
+              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="doctor-panel-content">Show doctor</button>
+            </div>
+            <div class="collapsible-content" id="doctor-panel-content">
+              <div class="split-column diagnostics-grid">
+                <div>
+                  <h3>Command Availability</h3>
+                  <div class="table-wrapper compact">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th scope="col">Command</th>
+                          <th scope="col">Status</th>
+                          <th scope="col">Path</th>
+                        </tr>
+                      </thead>
+                      <tbody id="doctor-command-rows"></tbody>
+                    </table>
+                  </div>
+                </div>
+                <div>
+                  <h3>Permissions</h3>
+                  <div class="diag-meta" id="doctor-permissions-meta"></div>
+                </div>
+              </div>
+              <div class="diagnostics-section">
+                <h3>Doctor Issues</h3>
+                <ul id="doctor-issues-list" class="audit-list compact-list"></ul>
+              </div>
+            </div>
+          </article>
+
+          <article class="panel collapsible-panel" data-panel="capability_matrix" data-collapsible="capability_matrix" data-default-collapsed="true">
+            <div class="panel-header">
+              <div>
+                <h2>Capability Matrix</h2>
+                <p class="panel-copy" id="capability-matrix-summary">System capability overview.</p>
+              </div>
+              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="capability-matrix-content">Show matrix</button>
+            </div>
+            <div class="collapsible-content" id="capability-matrix-content">
+              <div class="table-wrapper compact">
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">Capability</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">Reason</th>
+                    </tr>
+                  </thead>
+                  <tbody id="capability-matrix-rows"></tbody>
+                </table>
+              </div>
+            </div>
+          </article>
+
+          <article class="panel collapsible-panel" data-panel="exposure_risk" data-collapsible="exposure_risk" data-default-collapsed="true">
+            <div class="panel-header">
+              <div>
+                <h2>Host Exposure Risk Labels</h2>
+                <p class="panel-copy" id="exposure-risk-summary">Host exposure risk assessment.</p>
+              </div>
+              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="exposure-risk-content">Show risk labels</button>
+            </div>
+            <div class="collapsible-content" id="exposure-risk-content">
+              <div class="table-wrapper compact">
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">Risk</th>
+                      <th scope="col">Reason</th>
+                      <th scope="col">Port</th>
+                      <th scope="col">Address</th>
+                      <th scope="col">Service</th>
+                    </tr>
+                  </thead>
+                  <tbody id="exposure-risk-rows"></tbody>
+                </table>
+              </div>
+            </div>
+          </article>
+
+          <article class="panel collapsible-panel" data-panel="audit_log_status" data-collapsible="audit_log_status" data-default-collapsed="true">
+            <div class="panel-header">
+              <div>
+                <h2>Audit Log Status</h2>
+                <p class="panel-copy" id="audit-log-status-summary">Audit log metadata.</p>
+              </div>
+              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="audit-log-status-content">Show status</button>
+            </div>
+            <div class="collapsible-content" id="audit-log-status-content">
+              <div class="diag-meta" id="audit-log-status-meta"></div>
+            </div>
+          </article>
+
+          <!-- Phase 3 panels -->
+          <article class="panel collapsible-panel" data-panel="alert_history" data-collapsible="alert_history" data-default-collapsed="true">
+            <div class="panel-header">
+              <div>
+                <h2>Alert History</h2>
+                <p class="panel-copy" id="alert-history-summary">Persistent alert history across restarts.</p>
+              </div>
+              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="alert-history-content">Show alerts</button>
+            </div>
+            <div class="collapsible-content" id="alert-history-content">
+              <div class="diag-meta" id="alert-history-meta"></div>
+              <div class="diagnostics-section">
+                <ul id="alert-history-list" class="audit-list compact-list"></ul>
+              </div>
+            </div>
+          </article>
+
+          <article class="panel collapsible-panel" data-panel="events" data-collapsible="events" data-default-collapsed="true">
+            <div class="panel-header">
+              <div>
+                <h2>Recent Events</h2>
+                <p class="panel-copy" id="events-summary">Combined timeline of alerts, audit actions and diagnostics.</p>
+              </div>
+              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="events-content">Show events</button>
+            </div>
+            <div class="collapsible-content" id="events-content">
+              <div class="diagnostics-section">
+                <ul id="events-list" class="audit-list compact-list"></ul>
+              </div>
+            </div>
+          </article>
+
+          <article class="panel collapsible-panel" data-panel="history_storage_status" data-collapsible="history_storage_status" data-default-collapsed="true">
+            <div class="panel-header">
+              <div>
+                <h2>History Storage Status</h2>
+                <p class="panel-copy" id="history-storage-summary">Metric history JSONL storage metadata.</p>
+              </div>
+              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="history-storage-content">Show status</button>
+            </div>
+            <div class="collapsible-content" id="history-storage-content">
+              <div class="diag-meta" id="history-storage-meta"></div>
+            </div>
+          </article>
+
+          <article class="panel collapsible-panel" data-panel="audit_rotation_status" data-collapsible="audit_rotation_status" data-default-collapsed="true">
+            <div class="panel-header">
+              <div>
+                <h2>Audit Rotation Status</h2>
+                <p class="panel-copy" id="audit-rotation-summary">Audit log rotation readiness.</p>
+              </div>
+              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="audit-rotation-content">Show status</button>
+            </div>
+            <div class="collapsible-content" id="audit-rotation-content">
+              <div class="diag-meta" id="audit-rotation-meta"></div>
             </div>
           </article>
         </section>

@@ -1,0 +1,11 @@
+{
+  "sessionID": "ses_17d150433ffeoA7xTwiOHDqWyr",
+  "updatedAt": "2026-06-01T11:23:55.072Z",
+  "sources": {
+    "background-task": {
+      "state": "active",
+      "reason": "{\"status\":\"DONE\",\"handoff\":\"return_to_caller\",\"signalCount\":1,\"signals\":[{\"signal\":\"contract_verified\",\"payload\":{\"endpoints\":13,\"consumers\":3,\"tests\":86,\"docDrift\":\"README.md fixed\"}}]}",
+      "updatedAt": "2026-06-01T11:23:55.072Z"
+    }
+  }
+}

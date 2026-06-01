@@ -15,6 +15,8 @@ from backend.metrics.gpu import query_nvidia_fan_control, collect_gpu_metrics
 from backend.metrics.host import collect_watched_ports, collect_developer_services
 
 ALERT_LOCK = threading.Lock()
+ALERT_HISTORY_LOCK = threading.Lock()
+ALERT_HISTORY_FILE_LOCK = threading.Lock()
 AUDIT_WRITE_LOCK = threading.Lock()
 HISTORY_LOCK = threading.Lock()
 HISTORY_WRITE_LOCK = threading.Lock()  # separate lock for disk writes to avoid blocking reads
@@ -30,6 +32,393 @@ _metric_history_samples: list[dict[str, Any]] = []
 _heartbeat_state: dict[str, dict[str, Any]] = {}
 _automation_rules_state: dict[str, dict[str, Any]] = {}
 _automation_thread_started = False
+
+# Persistent alert history state
+_persisted_alert_history: list[dict[str, Any]] = []
+
+
+def load_alert_history_from_disk() -> None:
+    """Load persisted alert history from alerts.jsonl on startup."""
+    from backend.constants import ALERTS_LOG_PATH, ALERT_HISTORY_MAX_RECORDS
+    if not ALERTS_LOG_PATH.exists():
+        return
+    try:
+        loaded: list[dict[str, Any]] = []
+        with ALERTS_LOG_PATH.open("r", encoding="utf-8") as fh:
+            for line in fh:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    record = json.loads(line)
+                    if isinstance(record, dict) and record.get("dedupeKey"):
+                        loaded.append(record)
+                except (json.JSONDecodeError, ValueError):
+                    continue
+        with ALERT_HISTORY_LOCK:
+            _persisted_alert_history[:] = loaded[-ALERT_HISTORY_MAX_RECORDS:]
+    except OSError:
+        pass
+
+
+def _write_persisted_alert(record: dict[str, Any]) -> None:
+    """Append a single alert record to the JSONL file, enforcing max records."""
+    from backend.constants import ALERTS_LOG_PATH, ALERT_HISTORY_MAX_RECORDS
+    try:
+        ensure_storage_dirs()
+        with ALERT_HISTORY_FILE_LOCK:
+            try:
+                current_lines = ALERTS_LOG_PATH.read_text(encoding="utf-8").splitlines() if ALERTS_LOG_PATH.exists() else []
+            except OSError:
+                current_lines = []
+            new_line = json.dumps(record, separators=(",", ":"), ensure_ascii=True)
+            if len(current_lines) >= ALERT_HISTORY_MAX_RECORDS:
+                kept = current_lines[-(ALERT_HISTORY_MAX_RECORDS - 1):]
+                content = "\n".join(kept) + "\n" + new_line + "\n"
+                ALERTS_LOG_PATH.write_text(content, encoding="utf-8")
+            else:
+                with ALERTS_LOG_PATH.open("a", encoding="utf-8") as fh:
+                    fh.write(new_line + "\n")
+    except Exception:
+        pass
+
+
+def sync_phase2_alerts_to_history(phase2_alerts: list[dict[str, Any]], now: int | None = None) -> list[dict[str, Any]]:
+    """Synchronize current phase2 alerts with persistent alert history.
+
+    Creates new records, updates existing (same dedupeKey), and resolves
+    alerts that have disappeared. Returns the updated in-memory list.
+    """
+    timestamp = int(now if now is not None else time.time())
+    current_keys: set[str] = set()
+
+    with ALERT_HISTORY_LOCK:
+        history = list(_persisted_alert_history)
+
+        for alert in phase2_alerts:
+            dedupe_key = alert.get("dedupeKey", alert.get("id", "")) or alert.get("id", "")
+            if not dedupe_key:
+                continue
+            current_keys.add(dedupe_key)
+
+            existing = next((r for r in history if r.get("dedupeKey") == dedupe_key), None)
+            if existing:
+                existing["lastSeenAt"] = timestamp
+                existing["lastValue"] = alert.get("value")
+                existing["occurrences"] = int(existing.get("occurrences", 1)) + 1
+                existing["status"] = "active"
+                existing["severity"] = alert.get("severity", "warning")
+                existing["title"] = alert.get("title", existing["title"])
+                existing["message"] = alert.get("message", existing["message"])
+                existing["threshold"] = alert.get("threshold", existing.get("threshold"))
+                existing["unit"] = alert.get("unit", existing.get("unit", ""))
+                existing["suggestion"] = alert.get("suggestion", existing.get("suggestion", ""))
+            else:
+                record = {
+                    "id": alert.get("id", dedupe_key),
+                    "dedupeKey": dedupe_key,
+                    "category": alert.get("category", "system"),
+                    "severity": alert.get("severity", "warning"),
+                    "title": alert.get("title", ""),
+                    "message": alert.get("message", ""),
+                    "firstSeenAt": alert.get("firstSeenAt", timestamp),
+                    "lastSeenAt": timestamp,
+                    "lastValue": alert.get("value"),
+                    "threshold": alert.get("threshold"),
+                    "unit": alert.get("unit", ""),
+                    "occurrences": 1,
+                    "status": "active",
+                    "resolvedAt": None,
+                    "suggestion": alert.get("suggestion", ""),
+                }
+                history.append(record)
+
+        # Resolve alerts that are no longer present
+        for record in history:
+            if record.get("status") == "active" and record.get("dedupeKey") not in current_keys:
+                record["status"] = "resolved"
+                record["resolvedAt"] = timestamp
+
+        # Remove stale resolved entries older than 7 days
+        cutoff = timestamp - 604800
+        history = [r for r in history if not (r.get("status") == "resolved" and (r.get("resolvedAt") or 0) < cutoff)]
+
+        _persisted_alert_history[:] = history[-ALERT_HISTORY_MAX_RECORDS:]
+
+    # Rewrite the entire file with the updated state
+    try:
+        ensure_storage_dirs()
+        with ALERT_HISTORY_FILE_LOCK:
+            content = "\n".join(
+                json.dumps(r, separators=(",", ":"), ensure_ascii=True) for r in _persisted_alert_history
+            ) + "\n"
+            ALERTS_LOG_PATH.write_text(content, encoding="utf-8")
+    except Exception:
+        pass
+
+    return list(_persisted_alert_history)
+
+
+def build_alert_history_payload(
+    status_filter: str | None = None,
+    limit: int = ALERT_HISTORY_DEFAULT_LIMIT,
+) -> dict[str, Any]:
+    """Build the GET /api/alert-history response payload."""
+    from backend.constants import ALERT_HISTORY_MAX_RECORDS
+    with ALERT_HISTORY_LOCK:
+        items = list(_persisted_alert_history)
+
+    if status_filter == "active":
+        items = [r for r in items if r.get("status") == "active"]
+    elif status_filter == "resolved":
+        items = [r for r in items if r.get("status") == "resolved"]
+
+    # Sort by lastSeenAt descending
+    items.sort(key=lambda r: r.get("lastSeenAt", 0), reverse=True)
+
+    safe_limit = max(1, min(limit, ALERT_HISTORY_MAX_RECORDS))
+    total = len(items)
+    active_count = sum(1 for r in items if r.get("status") == "active")
+    resolved_count = sum(1 for r in items if r.get("status") == "resolved")
+
+    return {
+        "generatedAt": int(time.time()),
+        "summary": {
+            "total": total,
+            "active": active_count,
+            "resolved": resolved_count,
+        },
+        "retention": {
+            "maxRecords": ALERT_HISTORY_MAX_RECORDS,
+        },
+        "items": items[:safe_limit],
+    }
+
+
+def build_events_payload(limit: int = DEFAULT_EVENT_LIMIT) -> dict[str, Any]:
+    """Build a combined events timeline from alerts, audit log, and diagnostics.
+
+    Event model: id, type (alert|audit|diagnostic|system), severity, title,
+    message, timestamp, source, metadata.
+    """
+    timestamp = int(time.time())
+    safe_limit = max(1, min(limit, MAX_EVENT_LIMIT))
+    events: list[dict[str, Any]] = []
+
+    # Add alert history events (active and recently resolved)
+    with ALERT_HISTORY_LOCK:
+        alert_records = list(_persisted_alert_history)
+    for record in alert_records:
+        events.append({
+            "id": f"alert:{record.get('dedupeKey', record.get('id', 'unknown'))}",
+            "type": "alert",
+            "severity": record.get("severity", "info"),
+            "title": record.get("title", "Alert"),
+            "message": record.get("message", ""),
+            "timestamp": record.get("lastSeenAt", 0),
+            "source": record.get("category", "system"),
+            "metadata": {
+                "status": record.get("status", "active"),
+                "occurrences": record.get("occurrences", 1),
+                "unit": record.get("unit", ""),
+            },
+        })
+
+    # Add audit log events (summarized, no full bodies)
+    audit_entries = read_recent_audit_entries(limit=limit)
+    for entry in audit_entries:
+        events.append({
+            "id": f"audit:{entry.get('ts', 0)}:{entry.get('action', 'unknown')}",
+            "type": "audit",
+            "severity": "info" if entry.get("result") in ("success",) else "warning",
+            "title": entry.get("action", "Audit action"),
+            "message": entry.get("message", ""),
+            "timestamp": entry.get("ts", 0),
+            "source": entry.get("actor", "system"),
+            "metadata": {
+                "action": entry.get("action", ""),
+                "result": entry.get("result", ""),
+            },
+        })
+
+    # Add diagnostic runtime alerts
+    runtime_records = collect_runtime_alert_records()
+    for record in runtime_records:
+        if record.get("severity") == "normal":
+            continue
+        events.append({
+            "id": f"diagnostic:{record.get('source', 'unknown')}",
+            "type": "diagnostic",
+            "severity": "critical" if record.get("severity") == "critical" else "warning",
+            "title": f"Runtime: {record.get('source', 'unknown')}",
+            "message": record.get("message", ""),
+            "timestamp": timestamp,
+            "source": record.get("source", "system"),
+            "metadata": {},
+        })
+
+    # Sort by timestamp descending
+    events.sort(key=lambda e: e.get("timestamp", 0), reverse=True)
+
+    severity_counts: dict[str, int] = {}
+    type_counts: dict[str, int] = {}
+    for e in events:
+        sev = e.get("severity", "info")
+        severity_counts[sev] = severity_counts.get(sev, 0) + 1
+        typ = e.get("type", "unknown")
+        type_counts[typ] = type_counts.get(typ, 0) + 1
+
+    return {
+        "generatedAt": timestamp,
+        "summary": {
+            "total": len(events),
+            "severity": severity_counts,
+            "types": type_counts,
+        },
+        "items": events[:safe_limit],
+    }
+
+
+def handle_audit_rotation() -> tuple[bool, str, dict[str, Any]]:
+    """Handle audit log rotation: archive current log, create new empty log."""
+    from backend.constants import AUDIT_LOG_PATH
+    if not AUDIT_LOG_PATH.exists():
+        return False, "Audit log does not exist; nothing to rotate.", {}
+
+    try:
+        # Read current log
+        current_content = AUDIT_LOG_PATH.read_text(encoding="utf-8")
+        if not current_content.strip():
+            return False, "Audit log is empty; nothing to rotate.", {}
+
+        # Create archive with timestamp
+        archive_name = f"actions-{int(time.time())}.log"
+        archive_path = AUDIT_LOG_PATH.with_name(archive_name)
+
+        # Write archive (no data loss)
+        archive_path.write_text(current_content, encoding="utf-8")
+
+        # Create new empty log
+        AUDIT_LOG_PATH.write_text("", encoding="utf-8")
+
+        archive_size = archive_path.stat().st_size
+
+        # Write rotation audit entry to the new log
+        try:
+            append_audit_log(
+                "system",
+                "audit_log_rotation",
+                "success",
+                f"Audit log rotated: {archive_name} created ({archive_size} bytes).",
+                {"archiveName": archive_name, "archiveSizeBytes": archive_size},
+            )
+        except Exception:
+            pass
+
+        return True, f"Audit log rotated successfully. Archive: {archive_name} ({archive_size} bytes).", {
+            "archiveName": archive_name,
+            "archiveSizeBytes": archive_size,
+        }
+    except OSError as exc:
+        return False, f"Audit log rotation failed: {exc.strerror or exc}.", {}
+
+
+def collect_audit_log_metadata() -> dict[str, Any]:
+    """Collect safe metadata about the audit log without exposing contents."""
+    from backend.constants import AUDIT_LOG_PATH
+    if not AUDIT_LOG_PATH.exists():
+        return {
+            "exists": False,
+            "totalApproxBytes": 0,
+            "entries": 0,
+            "rotationRecommended": False,
+            "oldestEntryAt": None,
+            "newestEntryAt": None,
+        }
+
+    try:
+        stat_info = AUDIT_LOG_PATH.stat()
+        total_bytes = stat_info.st_size
+        entries: list[dict[str, Any]] = []
+        first_ts: int | None = None
+        last_ts: int | None = None
+        with AUDIT_LOG_PATH.open("r", encoding="utf-8") as fh:
+            for line in fh:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    parsed = json.loads(line)
+                    if isinstance(parsed, dict):
+                        entries.append(parsed)
+                        ts = parsed.get("ts")
+                        if isinstance(ts, (int, float)):
+                            if first_ts is None or ts < first_ts:
+                                first_ts = int(ts)
+                            if last_ts is None or ts > last_ts:
+                                last_ts = int(ts)
+                except (json.JSONDecodeError, ValueError):
+                    continue
+        entry_count = len(entries)
+        from backend.constants import AUDIT_LOG_ROTATION_MAX_ENTRIES, AUDIT_LOG_ROTATION_MAX_BYTES
+        rotation_recommended = entry_count > AUDIT_LOG_ROTATION_MAX_ENTRIES or total_bytes > AUDIT_LOG_ROTATION_MAX_BYTES
+        return {
+            "exists": True,
+            "totalApproxBytes": total_bytes,
+            "entries": entry_count,
+            "rotationRecommended": rotation_recommended,
+            "oldestEntryAt": first_ts,
+            "newestEntryAt": last_ts,
+        }
+    except OSError:
+        return {
+            "exists": True,
+            "totalApproxBytes": 0,
+            "entries": 0,
+            "rotationRecommended": False,
+            "oldestEntryAt": None,
+            "newestEntryAt": None,
+        }
+
+
+def collect_audit_log_rotation_metadata() -> dict[str, Any]:
+    """Extended audit log metadata with rotation readiness info."""
+    from backend.constants import AUDIT_LOG_PATH, AUDIT_LOG_ROTATION_MAX_BYTES, AUDIT_LOG_ROTATION_MAX_ENTRIES, DATA_DIR
+    base = collect_audit_log_metadata()
+    if not base.get("exists"):
+        base["rotationReason"] = None
+        base["maxRecommendedBytes"] = AUDIT_LOG_ROTATION_MAX_BYTES
+        base["archiveCandidates"] = []
+        return base
+
+    total_bytes = base.get("totalApproxBytes", 0)
+    entry_count = base.get("entries", 0)
+
+    reasons: list[str] = []
+    if total_bytes > AUDIT_LOG_ROTATION_MAX_BYTES:
+        reasons.append(f"file size ({total_bytes} bytes) exceeds {AUDIT_LOG_ROTATION_MAX_BYTES} bytes")
+    if entry_count > AUDIT_LOG_ROTATION_MAX_ENTRIES:
+        reasons.append(f"entry count ({entry_count}) exceeds {AUDIT_LOG_ROTATION_MAX_ENTRIES}")
+
+    rotation_reason = "; ".join(reasons) if reasons else None
+
+    # Discover archives
+    archive_candidates: list[dict[str, Any]] = []
+    try:
+        for p in DATA_DIR.iterdir():
+            if p.name.startswith("actions-") and p.name.endswith(".log") and p != AUDIT_LOG_PATH:
+                archive_candidates.append({
+                    "name": p.name,
+                    "sizeBytes": p.stat().st_size,
+                })
+    except OSError:
+        pass
+    archive_candidates.sort(key=lambda a: a["name"], reverse=True)
+
+    base["rotationReason"] = rotation_reason
+    base["maxRecommendedBytes"] = AUDIT_LOG_ROTATION_MAX_BYTES
+    base["archiveCandidates"] = archive_candidates[:10]
+    return base
 
 
 def normalize_heartbeat_payload(payload: dict[str, Any], now: int | None = None) -> dict[str, Any]:
@@ -497,8 +886,40 @@ def read_recent_fan_events(limit: int = 12) -> list[dict[str, Any]]:
 
 
 def build_history_payload(limit: int = METRIC_HISTORY_MAX_SAMPLES) -> dict[str, Any]:
+    from backend.constants import HISTORY_LOG_PATH, METRIC_HISTORY_MAX_SAMPLES, METRIC_HISTORY_RETENTION_SECONDS, DATA_DIR
     samples = get_metric_history_samples(limit)
+    metadata: dict[str, Any] = {
+        "storagePath": str(HISTORY_LOG_PATH),
+        "entryCount": len(samples),
+        "maxEntries": METRIC_HISTORY_MAX_SAMPLES,
+        "retentionPolicy": f"last {METRIC_HISTORY_RETENTION_SECONDS}s or {METRIC_HISTORY_MAX_SAMPLES} samples",
+        "retentionSeconds": METRIC_HISTORY_RETENTION_SECONDS,
+    }
+
+    # Find oldest and newest timestamps
+    timestamps = [s.get("ts", 0) for s in samples if s.get("ts")]
+    if timestamps:
+        metadata["oldestEntryAt"] = min(timestamps)
+        metadata["newestEntryAt"] = max(timestamps)
+    else:
+        metadata["oldestEntryAt"] = None
+        metadata["newestEntryAt"] = None
+
+    # Check file size warning
+    try:
+        if HISTORY_LOG_PATH.exists():
+            file_size = HISTORY_LOG_PATH.stat().st_size
+            if file_size > 5 * 1024 * 1024:  # 5MB warning threshold
+                metadata["sizeWarning"] = f"File is {file_size / 1024 / 1024:.1f} MB"
+            else:
+                metadata["sizeWarning"] = None
+        else:
+            metadata["sizeWarning"] = None
+    except OSError:
+        metadata["sizeWarning"] = None
+
     return {
+        "metadata": metadata,
         "retentionSeconds": METRIC_HISTORY_RETENTION_SECONDS,
         "sampleCount": len(samples),
         "samples": samples,

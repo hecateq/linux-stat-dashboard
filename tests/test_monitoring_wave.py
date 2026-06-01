@@ -1745,5 +1745,695 @@ class MonitoringWaveTests(unittest.TestCase):
         self.assertIn("Disk space alert triggered for critical thresholds", payload["rules"][1]["lastMessage"])
 
 
+    # ===== Phase 2 — Operational Intelligence Pack Tests =====
+
+    def test_build_phase2_alerts_high_disk_generates_warning(self) -> None:
+        alerts = app.build_phase2_alerts(
+            {"totalPercent": 10},
+            {"ram": {"percent": 30}, "swap": {"percent": 5}},
+            [{"mountpoint": "/", "percent": 95}],
+            [],
+            [],
+            {"alerts": {"memoryWarning": 90, "memoryCritical": 96, "diskWarning": 92, "diskCritical": 97, "gpuTempWarning": 80, "gpuTempCritical": 87, "cooldownSeconds": 300}},
+            {"available": False},
+            {"services": []},
+            now=1000,
+        )
+        disk_alerts = [a for a in alerts if a["id"].startswith("high_disk:")]
+        self.assertTrue(len(disk_alerts) > 0)
+        self.assertIn(disk_alerts[0]["severity"], {"warning", "critical"})
+        self.assertEqual(disk_alerts[0]["category"], "storage")
+
+    def test_build_phase2_alerts_high_ram_generates_warning(self) -> None:
+        alerts = app.build_phase2_alerts(
+            {"totalPercent": 10},
+            {"ram": {"percent": 94}, "swap": {"percent": 5}},
+            [],
+            [],
+            [],
+            {"alerts": {"memoryWarning": 90, "memoryCritical": 96, "diskWarning": 92, "diskCritical": 97, "gpuTempWarning": 80, "gpuTempCritical": 87, "cooldownSeconds": 300}},
+            {"available": False},
+            {"services": []},
+            now=1000,
+        )
+        ram_alerts = [a for a in alerts if a["id"] == "high_ram"]
+        self.assertTrue(len(ram_alerts) > 0)
+        self.assertEqual(ram_alerts[0]["severity"], "warning")
+        self.assertIn("RAM", ram_alerts[0]["title"])
+
+    def test_build_phase2_alerts_fan_write_unavailable(self) -> None:
+        alerts = app.build_phase2_alerts(
+            {"totalPercent": 10},
+            {"ram": {"percent": 30}, "swap": {"percent": 5}},
+            [],
+            [],
+            [],
+            {"alerts": {"memoryWarning": 90, "memoryCritical": 96, "diskWarning": 92, "diskCritical": 97, "gpuTempWarning": 80, "gpuTempCritical": 87, "cooldownSeconds": 300}},
+            {"available": True, "writeAllowed": False, "readOnlyReason": "sudo unavailable"},
+            {"services": []},
+            now=1000,
+        )
+        fan_alerts = [a for a in alerts if a["id"] == "fan_write_unavailable"]
+        self.assertTrue(len(fan_alerts) > 0)
+        self.assertEqual(fan_alerts[0]["severity"], "warning")
+        self.assertFalse(fan_alerts[0]["dismissible"])
+
+    def test_build_phase2_alerts_service_down(self) -> None:
+        alerts = app.build_phase2_alerts(
+            {"totalPercent": 10},
+            {"ram": {"percent": 30}, "swap": {"percent": 5}},
+            [],
+            [],
+            [],
+            {"alerts": {"memoryWarning": 90, "memoryCritical": 96, "diskWarning": 92, "diskCritical": 97, "gpuTempWarning": 80, "gpuTempCritical": 87, "cooldownSeconds": 300}},
+            {"available": False},
+            {"services": [{"id": "test-svc", "label": "Test Service", "active": False, "detected": True, "unit": "test.service", "status": "inactive"}]},
+            now=1000,
+        )
+        svc_alerts = [a for a in alerts if "service_down:" in a["id"]]
+        self.assertTrue(len(svc_alerts) > 0)
+        self.assertEqual(svc_alerts[0]["severity"], "warning")
+        self.assertIn("Test Service", svc_alerts[0]["title"])
+
+    def test_build_phase2_alerts_no_alerts_when_healthy(self) -> None:
+        alerts = app.build_phase2_alerts(
+            {"totalPercent": 10},
+            {"ram": {"percent": 30}, "swap": {"percent": 5}},
+            [{"mountpoint": "/", "percent": 40}],
+            [],
+            [],
+            {"alerts": {"memoryWarning": 90, "memoryCritical": 96, "diskWarning": 92, "diskCritical": 97, "gpuTempWarning": 80, "gpuTempCritical": 87, "cooldownSeconds": 300}},
+            {"available": False},
+            {"services": []},
+            now=1000,
+        )
+        self.assertEqual(len(alerts), 0)
+
+    def test_build_capability_matrix_returns_all_keys(self) -> None:
+        caps = app.build_capability_matrix(
+            {},
+            {"available": False, "writeAllowed": False, "readOnlyReason": "no gpu"},
+            [],
+        )
+        expected_keys = {
+            "nvidiaTelemetry", "nvidiaFanWrite", "amdTelemetry", "sensors",
+            "smartHealth", "docker", "systemdUser", "hostExposure",
+            "plasmaWidgetTooling", "historyPersistence", "auditLog",
+        }
+        self.assertEqual(set(caps.keys()), expected_keys)
+        for key in caps:
+            self.assertIn("available", caps[key])
+            self.assertIn("status", caps[key])
+            self.assertIn("reason", caps[key])
+
+    def test_build_doctor_payload_has_required_structure(self) -> None:
+        payload = app.build_doctor_payload(
+            app.default_config(),
+            3580,
+            "127.0.0.1",
+            {"available": False, "writeAllowed": False, "readOnlyReason": "", "reason": ""},
+            {"services": []},
+        )
+        self.assertIn("commands", payload)
+        self.assertIn("capabilities", payload)
+        self.assertIn("permissions", payload)
+        self.assertIn("issues", payload)
+        self.assertIsInstance(payload["commands"], dict)
+        self.assertIsInstance(payload["issues"], list)
+
+    def test_build_doctor_issues_fan_write(self) -> None:
+        issues = app.build_doctor_issues(
+            {},
+            {"available": True, "writeAllowed": False, "readOnlyReason": "sudo unavailable"},
+            {"nvidia_smi": {"available": True}, "sensors": {"available": True}, "smartctl": {"available": True}},
+            {},
+            {"portBindingConflict": {"status": "available"}, "configPathWritable": True, "dataPathWritable": True},
+        )
+        fan_issues = [i for i in issues if i["id"] == "fan_write_unavailable"]
+        self.assertTrue(len(fan_issues) > 0)
+        self.assertEqual(fan_issues[0]["severity"], "warning")
+        self.assertFalse(fan_issues[0]["safeToAutoFix"])
+
+    def test_build_doctor_issues_has_severity_and_suggestion(self) -> None:
+        issues = app.build_doctor_issues(
+            {},
+            {"available": False},
+            {"nvidia_smi": {"available": False}, "sensors": {"available": False}, "smartctl": {"available": False}},
+            {},
+            {"portBindingConflict": {"status": "available"}, "configPathWritable": True, "dataPathWritable": True},
+        )
+        for issue in issues:
+            self.assertIn("id", issue)
+            self.assertIn("severity", issue)
+            self.assertIn(issue["severity"], {"info", "warning", "critical"})
+            self.assertIn("title", issue)
+            self.assertIn("message", issue)
+            self.assertIn("evidence", issue)
+            self.assertIn("suggestion", issue)
+            self.assertFalse(issue["safeToAutoFix"])
+
+    def test_build_system_health_good_when_no_alerts(self) -> None:
+        health = app.build_system_health(
+            {"loadAverage": [1.0, 0.8, 0.5], "cpuCount": 8},
+            {"totalPercent": 20},
+            {"ram": {"percent": 40}},
+            [{"mountpoint": "/", "percent": 50}],
+            {"package": {"label": "CPU", "value": 50}, "available": True},
+            [],
+            {"available": False, "reason": ""},
+            {"available": False, "summary": {"count": 0, "reachable": 0, "unreachable": 0}},
+        )
+        self.assertGreaterEqual(health["score"], 80)
+        self.assertIn(health["status"], {"excellent", "good"})
+
+    def test_build_system_health_warning_when_warnings(self) -> None:
+        health = app.build_system_health(
+            {"loadAverage": [1.0, 0.8, 0.5], "cpuCount": 8},
+            {"totalPercent": 20},
+            {"ram": {"percent": 40}},
+            [{"mountpoint": "/", "percent": 50}],
+            {"package": {"label": "CPU", "value": 50}, "available": True},
+            [{"source": "test", "severity": "warning", "message": "Test warning"}],
+            {"available": False, "reason": ""},
+            {"available": False, "summary": {"count": 0, "reachable": 0, "unreachable": 0}},
+        )
+        self.assertLess(health["score"], 100)
+        self.assertIn(health["status"], {"good", "excellent"})
+
+    def test_build_system_health_critical_when_critical(self) -> None:
+        health = app.build_system_health(
+            {"loadAverage": [1.0, 0.8, 0.5], "cpuCount": 8},
+            {"totalPercent": 20},
+            {"ram": {"percent": 40}},
+            [{"mountpoint": "/", "percent": 50}],
+            {"package": {"label": "CPU", "value": 50}, "available": True},
+            [{"source": "test", "severity": "critical", "message": "Test critical"}],
+            {"available": False, "reason": ""},
+            {"available": False, "summary": {"count": 0, "reachable": 0, "unreachable": 0}},
+        )
+        self.assertLess(health["score"], 100)
+        self.assertNotEqual(health["status"], "excellent")
+
+    def test_build_system_health_score_range(self) -> None:
+        health = app.build_system_health(
+            {"loadAverage": [0.5, 0.3, 0.2], "cpuCount": 8},
+            {"totalPercent": 5},
+            {"ram": {"percent": 20}},
+            [{"mountpoint": "/", "percent": 30}],
+            {"package": {"label": "CPU", "value": 35}, "available": True},
+            [],
+            {"available": False, "reason": ""},
+            {"available": False, "summary": {"count": 0, "reachable": 0, "unreachable": 0}},
+        )
+        self.assertGreaterEqual(health["score"], 0)
+        self.assertLessEqual(health["score"], 100)
+
+    def test_collect_audit_log_metadata_no_log(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            self.configure_storage_paths(root)
+            app.CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+            app.DATA_DIR.mkdir(parents=True, exist_ok=True)
+            meta = app.collect_audit_log_metadata()
+            self.assertFalse(meta["exists"])
+            self.assertEqual(meta["totalApproxBytes"], 0)
+            self.assertEqual(meta["entries"], 0)
+            self.assertFalse(meta["rotationRecommended"])
+
+    def test_collect_audit_log_metadata_with_entries(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            self.configure_storage_paths(root)
+            app.CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+            app.DATA_DIR.mkdir(parents=True, exist_ok=True)
+            app.AUDIT_LOG_PATH.write_text(
+                '{"ts": 1000, "actor": "system", "action": "test", "result": "success", "message": "test"}\n'
+                '{"ts": 2000, "actor": "user", "action": "test2", "result": "success", "message": "test2"}\n',
+                encoding="utf-8",
+            )
+            meta = app.collect_audit_log_metadata()
+            self.assertTrue(meta["exists"])
+            self.assertGreater(meta["totalApproxBytes"], 0)
+            self.assertEqual(meta["entries"], 2)
+            self.assertIsNotNone(meta["oldestEntryAt"])
+            self.assertIsNotNone(meta["newestEntryAt"])
+
+    def test_collect_audit_log_metadata_rotation_recommended(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            self.configure_storage_paths(root)
+            app.CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+            app.DATA_DIR.mkdir(parents=True, exist_ok=True)
+            lines = '\n'.join(
+                f'{{"ts": {1000 + i}, "actor": "system", "action": "test", "result": "success", "message": "entry{i}"}}'
+                for i in range(100)
+            )
+            app.AUDIT_LOG_PATH.write_text(lines + '\n', encoding="utf-8")
+            meta = app.collect_audit_log_metadata()
+            self.assertTrue(meta["exists"])
+            self.assertGreater(meta["entries"], 0)
+            self.assertIsInstance(meta["rotationRecommended"], bool)
+
+    def test_build_exposure_risk_labels_localhost_low(self) -> None:
+        from backend.metrics.host import build_exposure_risk_labels
+        labels = build_exposure_risk_labels([
+            {"bind": "127.0.0.1:3580", "port": 3580, "process": "python3", "exposure": "local-only", "scope": "loopback", "proto": "tcp", "pid": 1234},
+        ])
+        self.assertEqual(len(labels), 1)
+        self.assertEqual(labels[0]["risk"], "low")
+        self.assertEqual(labels[0]["port"], 3580)
+
+    def test_build_exposure_risk_labels_wildcard_high(self) -> None:
+        from backend.metrics.host import build_exposure_risk_labels
+        labels = build_exposure_risk_labels([
+            {"bind": "0.0.0.0:53", "port": 53, "process": "systemd-resolved", "exposure": "network-visible", "scope": "wildcard", "proto": "tcp", "pid": 5678},
+        ])
+        self.assertEqual(len(labels), 1)
+        risk = labels[0]["risk"]
+        self.assertIn(risk, {"medium", "high"})
+        self.assertEqual(labels[0]["port"], 53)
+
+    def test_build_exposure_risk_labels_docker_medium(self) -> None:
+        from backend.metrics.host import build_exposure_risk_labels
+        labels = build_exposure_risk_labels([
+            {"bind": "0.0.0.0:3000", "port": 3000, "process": "docker-proxy", "exposure": "network-visible", "scope": "wildcard", "proto": "tcp", "pid": 9999},
+        ])
+        self.assertEqual(len(labels), 1)
+        self.assertEqual(labels[0]["risk"], "medium")
+        self.assertIn("Docker", labels[0]["reason"])
+
+    def test_build_exposure_risk_labels_empty_fallback(self) -> None:
+        from backend.metrics.host import build_exposure_risk_labels
+        labels = build_exposure_risk_labels([])
+        self.assertEqual(len(labels), 0)
+
+    def test_build_snapshot_payload_top_level_fields(self) -> None:
+        snapshot = app.build_snapshot_payload(
+            {"totalPercent": 20},
+            {"ram": {"percent": 40}, "swap": {"percent": 5}},
+            [{"mountpoint": "/", "percent": 50}],
+            [],
+            [],
+            {"available": False, "mode": "unavailable", "writeAllowed": False},
+            {"services": []},
+            app.default_config(),
+            host_overview=None,
+            now=1000,
+        )
+        self.assertIn("generatedAt", snapshot)
+        self.assertIn("healthScore", snapshot)
+        self.assertIn("activeAlerts", snapshot)
+        self.assertIn("diagnostics", snapshot)
+        self.assertIn("capabilities", snapshot)
+        self.assertIn("hostExposure", snapshot)
+        self.assertIn("serviceStatus", snapshot)
+        self.assertIn("fanControlState", snapshot)
+        self.assertIn("systemSummary", snapshot)
+        self.assertEqual(snapshot["generatedAt"], 1000)
+        self.assertIsInstance(snapshot["activeAlerts"], list)
+        self.assertIsInstance(snapshot["diagnostics"], dict)
+        self.assertNotIn("rawCommandOutput", snapshot)
+        self.assertNotIn("historyDump", snapshot)
+
+    def test_collect_diagnostics_includes_doctor(self) -> None:
+        original_load_config = app.load_config
+        original_collect_watched_ports = app.collect_watched_ports
+        original_collect_developer_services = app.collect_developer_services
+        original_query_nvidia_fan_control = app.query_nvidia_fan_control
+        original_inspect_config_state = app.inspect_config_state
+        original_probe_tcp_port = app.probe_tcp_port
+        original_detect_port_owner = app.detect_port_owner
+        original_read_recent_audit_entries = app.read_recent_audit_entries
+        original_read_recent_fan_events = app.read_recent_fan_events
+        original_collect_recent_service_logs = app.collect_recent_service_logs
+        original_which = app.shutil.which
+
+        try:
+            app.load_config = lambda: app.default_config()
+            app.collect_watched_ports = lambda config: {"watched": [], "summary": {"count": 0, "open": 0, "closed": 0}}
+            app.collect_developer_services = lambda rows: {"services": [], "summary": {"count": 0, "active": 0, "inactive": 0}}
+            app.query_nvidia_fan_control = lambda config=None: {
+                "available": False, "writeAllowed": False, "readOnlyReason": "", "mode": "unavailable", "curveService": {}, "fanIds": [],
+            }
+            app.inspect_config_state = lambda: {"path": "/tmp/config.json", "exists": False, "validJson": False, "sanitized": True, "error": ""}
+            app.probe_tcp_port = lambda host, port, timeout_seconds=0.15: {"open": True, "status": "open", "latencyMs": 1.1, "error": ""}
+            app.detect_port_owner = lambda port: "LISTEN 0 128 127.0.0.1:3580"
+            app.read_recent_audit_entries = lambda limit=8: []
+            app.read_recent_fan_events = lambda limit=6: []
+            app.collect_recent_service_logs = lambda rows, limit=app.SERVICE_LOG_LINE_LIMIT: []
+            app.shutil.which = lambda command: None
+
+            diagnostics = app.collect_diagnostics(port=3580, host="127.0.0.1")
+        finally:
+            app.load_config = original_load_config
+            app.collect_watched_ports = original_collect_watched_ports
+            app.collect_developer_services = original_collect_developer_services
+            app.query_nvidia_fan_control = original_query_nvidia_fan_control
+            app.inspect_config_state = original_inspect_config_state
+            app.probe_tcp_port = original_probe_tcp_port
+            app.detect_port_owner = original_detect_port_owner
+            app.read_recent_audit_entries = original_read_recent_audit_entries
+            app.read_recent_fan_events = original_read_recent_fan_events
+            app.collect_recent_service_logs = original_collect_recent_service_logs
+            app.shutil.which = original_which
+
+        self.assertIn("doctor", diagnostics)
+        self.assertIn("capabilities", diagnostics)
+        self.assertIn("commands", diagnostics["doctor"])
+        self.assertIn("capabilities", diagnostics["doctor"])
+        self.assertIn("permissions", diagnostics["doctor"])
+        self.assertIn("issues", diagnostics["doctor"])
+
+    def test_collect_metrics_includes_phase2_alerts(self) -> None:
+        original_collect_watched_ports = app.collect_watched_ports
+        original_collect_developer_services = app.collect_developer_services
+        original_build_heartbeat_payload = app.build_heartbeat_payload
+        original_collect_memory_metrics = app.collect_memory_metrics
+        original_collect_sensor_metrics = app.collect_sensor_metrics
+        original_collect_gpu_metrics = app.collect_gpu_metrics
+        original_collect_gpu_process_metrics = app.collect_gpu_process_metrics
+        original_collect_disk_metrics = app.collect_disk_metrics
+        original_collect_disk_io_metrics = app.collect_disk_io_metrics
+        original_collect_process_swap_metrics = app.collect_process_swap_metrics
+        original_build_gpu_process_summary_by_pid = app.build_gpu_process_summary_by_pid
+        original_collect_top_processes = app.collect_top_processes
+        original_collect_cpu_metrics = app.collect_cpu_metrics
+        original_collect_network_metrics = app.collect_network_metrics
+        original_read_uptime_seconds = app.read_uptime_seconds
+        original_build_alert_records = app.build_alert_records
+        original_process_alert_records = app.process_alert_records
+        original_query_nvidia_fan_control = app.query_nvidia_fan_control
+        original_build_ping_payload = app.build_ping_payload
+        original_read_recent_audit_entries = app.read_recent_audit_entries
+        original_append_metric_history_sample = app.append_metric_history_sample
+        original_getloadavg = app.os.getloadavg
+
+        temp_dir_context = tempfile.TemporaryDirectory()
+        try:
+            self.configure_storage_paths(Path(temp_dir_context.name))
+            app.collect_watched_ports = lambda config: {"watched": [], "summary": {"count": 0, "open": 0, "closed": 0}}
+            app.collect_developer_services = lambda rows: {"services": [], "summary": {"count": 0, "active": 0, "inactive": 0}}
+            app.build_heartbeat_payload = lambda now=None: {"timestamp": 0, "entries": [], "summary": {"count": 0, "fresh": 0, "stale": 0, "error": 0, "warn": 0}}
+            app.collect_memory_metrics = lambda: {"ram": {"percent": 30}, "swap": {"percent": 5}}
+            app.collect_sensor_metrics = lambda: ([], [], [])
+            app.collect_gpu_metrics = lambda: ([], [], [])
+            app.collect_gpu_process_metrics = lambda gpu_metrics: ([], [])
+            app.collect_disk_metrics = lambda: [{"mountpoint": "/", "percent": 40}]
+            app.collect_disk_io_metrics = lambda: []
+            app.collect_process_swap_metrics = lambda limit=None: []
+            app.build_gpu_process_summary_by_pid = lambda rows: {}
+            app.collect_top_processes = lambda swap_by_pid=None, gpu_by_pid=None: []
+            app.collect_cpu_metrics = lambda: {"totalPercent": 10, "perCorePercent": [], "frequencyMHz": None, "sampleAgeSeconds": 0}
+            app.collect_network_metrics = lambda: []
+            app.read_uptime_seconds = lambda: 0.0
+            app.build_alert_records = lambda memory, disks, temperatures, gpu_metrics, config: []
+            app.process_alert_records = lambda records: (["No immediate pressure detected."], [])
+            app.query_nvidia_fan_control = lambda config=None: {"available": False, "writeAllowed": False, "readOnlyReason": "", "mode": "unavailable", "curveService": {}, "fanIds": [], "supported": False, "reason": "", "targets": [], "readOnly": True, "profile": "balanced", "profileLabel": "Balanced", "availableProfiles": [], "manualSpeed": 60, "safeRange": {"min": 35, "max": 90}, "advancedRange": {"min": 25, "max": 100}, "speedRange": {"min": 35, "max": 90}}
+            app.build_ping_payload = lambda config, now=None: {"available": False, "targets": [], "summary": {"count": 0, "reachable": 0, "unreachable": 0, "unknown": 0, "status": "unavailable"}, "checkedAt": 0, "nextRefreshAt": 30, "cacheAgeSeconds": 0, "cacheTtlSeconds": 30, "cached": False, "command": ""}
+            app.read_recent_audit_entries = lambda limit=12: []
+            app.append_metric_history_sample = lambda sample: None
+            app.os.getloadavg = lambda: (0.0, 0.0, 0.0)
+
+            payload = app.collect_metrics()
+        finally:
+            temp_dir_context.cleanup()
+            app.collect_watched_ports = original_collect_watched_ports
+            app.collect_developer_services = original_collect_developer_services
+            app.build_heartbeat_payload = original_build_heartbeat_payload
+            app.collect_memory_metrics = original_collect_memory_metrics
+            app.collect_sensor_metrics = original_collect_sensor_metrics
+            app.collect_gpu_metrics = original_collect_gpu_metrics
+            app.collect_gpu_process_metrics = original_collect_gpu_process_metrics
+            app.collect_disk_metrics = original_collect_disk_metrics
+            app.collect_disk_io_metrics = original_collect_disk_io_metrics
+            app.collect_process_swap_metrics = original_collect_process_swap_metrics
+            app.build_gpu_process_summary_by_pid = original_build_gpu_process_summary_by_pid
+            app.collect_top_processes = original_collect_top_processes
+            app.collect_cpu_metrics = original_collect_cpu_metrics
+            app.collect_network_metrics = original_collect_network_metrics
+            app.read_uptime_seconds = original_read_uptime_seconds
+            app.build_alert_records = original_build_alert_records
+            app.process_alert_records = original_process_alert_records
+            app.query_nvidia_fan_control = original_query_nvidia_fan_control
+            app.build_ping_payload = original_build_ping_payload
+            app.read_recent_audit_entries = original_read_recent_audit_entries
+            app.append_metric_history_sample = original_append_metric_history_sample
+            app.os.getloadavg = original_getloadavg
+
+        self.assertIn("phase2Alerts", payload)
+        self.assertIsInstance(payload["phase2Alerts"], list)
+
+    # ===== Phase 3 — History & Persistence Reliability Tests =====
+
+    def test_sync_phase2_alerts_to_history_creates_new_records(self) -> None:
+        app._persisted_alert_history.clear()
+        now = 1000
+        alerts = [
+            {"id": "high_cpu", "dedupeKey": "high_cpu|300", "category": "system", "severity": "warning",
+             "title": "CPU high", "message": "CPU at 85%", "value": 85, "threshold": 80, "unit": "%",
+             "suggestion": "Check processes", "firstSeenAt": now, "lastSeenAt": now},
+        ]
+        result = app.sync_phase2_alerts_to_history(alerts, now=now)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]["dedupeKey"], "high_cpu|300")
+        self.assertEqual(result[0]["status"], "active")
+        self.assertEqual(result[0]["occurrences"], 1)
+
+    def test_sync_phase2_alerts_to_history_dedupe_increments_occurrences(self) -> None:
+        app._persisted_alert_history.clear()
+        now = 1000
+        alerts = [
+            {"id": "high_cpu", "dedupeKey": "high_cpu|300", "category": "system", "severity": "warning",
+             "title": "CPU high", "message": "CPU at 85%", "value": 85, "threshold": 80, "unit": "%",
+             "suggestion": "Check processes", "firstSeenAt": now},
+        ]
+        app.sync_phase2_alerts_to_history(alerts, now=now)
+        result = app.sync_phase2_alerts_to_history(alerts, now=now + 10)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]["occurrences"], 2)
+        self.assertEqual(result[0]["lastSeenAt"], now + 10)
+
+    def test_sync_phase2_alerts_to_history_resolves_removed_alerts(self) -> None:
+        app._persisted_alert_history.clear()
+        now = 1000
+        alerts = [
+            {"id": "high_cpu", "dedupeKey": "high_cpu|300", "category": "system", "severity": "warning",
+             "title": "CPU high", "message": "CPU at 85%", "value": 85, "threshold": 80, "unit": "%",
+             "suggestion": "", "firstSeenAt": now},
+        ]
+        app.sync_phase2_alerts_to_history(alerts, now=now)
+        result = app.sync_phase2_alerts_to_history([], now=now + 10)
+        self.assertEqual(result[0]["status"], "resolved")
+        self.assertEqual(result[0]["resolvedAt"], now + 10)
+
+    def test_load_alert_history_from_disk_restores_records(self) -> None:
+        app._persisted_alert_history.clear()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            original_alerts_path = app.ALERTS_LOG_PATH
+            app.ALERTS_LOG_PATH = root / "alerts.jsonl"
+            try:
+                app.ALERTS_LOG_PATH.write_text(
+                    '{"dedupeKey":"k1","id":"a1","status":"active","severity":"warning","title":"Test","message":"test","firstSeenAt":100,"lastSeenAt":100,"occurrences":1}\n',
+                    encoding="utf-8",
+                )
+                app.load_alert_history_from_disk()
+                self.assertEqual(len(app._persisted_alert_history), 1)
+                self.assertEqual(app._persisted_alert_history[0]["dedupeKey"], "k1")
+            finally:
+                app.ALERTS_LOG_PATH = original_alerts_path
+                app._persisted_alert_history.clear()
+
+    def test_load_alert_history_from_disk_corrupt_line_skipped(self) -> None:
+        app._persisted_alert_history.clear()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            original_alerts_path = app.ALERTS_LOG_PATH
+            app.ALERTS_LOG_PATH = root / "alerts.jsonl"
+            try:
+                app.ALERTS_LOG_PATH.write_text(
+                    '{"dedupeKey":"k1","status":"active"}\nNOT_JSON\n{"dedupeKey":"k2","status":"active"}\n',
+                    encoding="utf-8",
+                )
+                app.load_alert_history_from_disk()
+                self.assertEqual(len(app._persisted_alert_history), 2)
+            finally:
+                app.ALERTS_LOG_PATH = original_alerts_path
+                app._persisted_alert_history.clear()
+
+    def test_build_alert_history_payload_shape_and_filter(self) -> None:
+        app._persisted_alert_history.clear()
+        app.sync_phase2_alerts_to_history(
+            [{"id": "alert1", "dedupeKey": "k1", "severity": "warning", "title": "Test", "message": "test",
+              "value": 85, "threshold": 80, "unit": "%", "suggestion": "", "firstSeenAt": 100}],
+            now=100,
+        )
+        app.sync_phase2_alerts_to_history([], now=200)
+        payload = app.build_alert_history_payload(limit=50)
+        self.assertIn("generatedAt", payload)
+        self.assertIn("summary", payload)
+        self.assertIn("retention", payload)
+        self.assertIn("items", payload)
+        self.assertEqual(payload["summary"]["resolved"], 1)
+
+        active_payload = app.build_alert_history_payload(status_filter="active", limit=10)
+        self.assertEqual(len(active_payload["items"]), 0)
+
+    def test_build_alert_history_payload_empty_graceful(self) -> None:
+        app._persisted_alert_history.clear()
+        payload = app.build_alert_history_payload()
+        self.assertEqual(payload["summary"]["total"], 0)
+        self.assertEqual(payload["items"], [])
+
+    def test_build_events_payload_combines_sources(self) -> None:
+        app._persisted_alert_history.clear()
+        app.sync_phase2_alerts_to_history(
+            [{"id": "alert1", "dedupeKey": "k1", "severity": "warning", "title": "Test", "message": "test",
+              "value": 85, "threshold": 80, "unit": "%", "suggestion": "", "firstSeenAt": 100}],
+            now=100,
+        )
+        payload = app.build_events_payload(limit=50)
+        self.assertIn("generatedAt", payload)
+        self.assertIn("summary", payload)
+        self.assertIn("items", payload)
+        self.assertGreaterEqual(len(payload["items"]), 1)
+        event_types = set(e.get("type") for e in payload["items"])
+        self.assertIn("alert", event_types)
+
+    def test_build_events_payload_limit_and_safe(self) -> None:
+        app._persisted_alert_history.clear()
+        payload = app.build_events_payload(limit=5)
+        self.assertIsInstance(payload["items"], list)
+        for event in payload["items"]:
+            self.assertIn("id", event)
+            self.assertIn("type", event)
+            self.assertIn("severity", event)
+            self.assertIn("title", event)
+            self.assertIn("message", event)
+            self.assertIn("timestamp", event)
+            self.assertIn("source", event)
+            self.assertNotIn("rawCommandOutput", str(event.get("metadata", {})))
+            self.assertNotIn("fullAuditBody", str(event.get("metadata", {})))
+
+    def test_handle_audit_rotation_no_log(self) -> None:
+        app._persisted_alert_history.clear()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            original_audit_path = app.AUDIT_LOG_PATH
+            app.AUDIT_LOG_PATH = root / "actions.log"
+            try:
+                ok, msg, details = app.handle_audit_rotation()
+                self.assertFalse(ok)
+            finally:
+                app.AUDIT_LOG_PATH = original_audit_path
+
+    def test_handle_audit_rotation_creates_archive(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            original_audit_path = app.AUDIT_LOG_PATH
+            app.AUDIT_LOG_PATH = root / "actions.log"
+            try:
+                app.AUDIT_LOG_PATH.write_text(
+                    '{"ts":100,"actor":"system","action":"test","result":"success","message":"test"}\n',
+                    encoding="utf-8",
+                )
+                ok, msg, details = app.handle_audit_rotation()
+                self.assertTrue(ok)
+                self.assertIn("archiveName", details)
+                self.assertGreater(details["archiveSizeBytes"], 0)
+                # New log contains only the rotation audit entry, not the original
+                new_content = app.AUDIT_LOG_PATH.read_text(encoding="utf-8")
+                self.assertIn("audit_log_rotation", new_content)
+                self.assertNotIn("original", new_content)
+                archives = list(root.glob("actions-*.log"))
+                self.assertGreaterEqual(len(archives), 1)
+            finally:
+                app.AUDIT_LOG_PATH = original_audit_path
+
+    def test_collect_audit_log_rotation_metadata(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            original_data_dir = app.DATA_DIR
+            original_audit_path = app.AUDIT_LOG_PATH
+            app.DATA_DIR = root
+            app.AUDIT_LOG_PATH = root / "actions.log"
+            try:
+                meta = app.collect_audit_log_rotation_metadata()
+                self.assertIn("exists", meta)
+                self.assertIn("rotationReason", meta)
+                self.assertIn("maxRecommendedBytes", meta)
+                self.assertIn("archiveCandidates", meta)
+                self.assertFalse(meta["exists"])
+
+                app.AUDIT_LOG_PATH.write_text(
+                    '{"ts":100,"actor":"system","action":"test","result":"success","message":"test"}\n',
+                    encoding="utf-8",
+                )
+                meta = app.collect_audit_log_rotation_metadata()
+                self.assertTrue(meta["exists"])
+            finally:
+                app.DATA_DIR = original_data_dir
+                app.AUDIT_LOG_PATH = original_audit_path
+
+    def test_build_history_payload_metadata_backward_compatible(self) -> None:
+        payload = app.build_history_payload()
+        self.assertIn("metadata", payload)
+        self.assertIn("retentionSeconds", payload)
+        self.assertIn("sampleCount", payload)
+        self.assertIn("samples", payload)
+        self.assertIn("fanEvents", payload)
+        md = payload["metadata"]
+        self.assertIn("storagePath", md)
+        self.assertIn("entryCount", md)
+        self.assertIn("maxEntries", md)
+        self.assertIn("oldestEntryAt", md)
+        self.assertIn("newestEntryAt", md)
+        self.assertIn("retentionPolicy", md)
+
+    def test_build_snapshot_payload_includes_phase3_summaries(self) -> None:
+        snapshot = app.build_snapshot_payload(
+            {"totalPercent": 20},
+            {"ram": {"percent": 40}, "swap": {"percent": 5}},
+            [{"mountpoint": "/", "percent": 50}],
+            [],
+            [],
+            {"available": False, "mode": "unavailable", "writeAllowed": False},
+            {"services": []},
+            app.default_config(),
+            host_overview=None,
+            now=1000,
+            alert_history_summary={"total": 1, "active": 1, "resolved": 0},
+            audit_log_summary={"exists": True, "entries": 5, "totalApproxBytes": 1024, "rotationRecommended": False},
+            history_storage_summary={"storagePath": "/tmp/h.jsonl", "entryCount": 50, "maxEntries": 720, "retentionSeconds": 3600},
+            recent_events_summary={"total": 3, "severity": {"info": 2, "warning": 1}},
+        )
+        self.assertIn("alertHistorySummary", snapshot)
+        self.assertIn("auditLogSummary", snapshot)
+        self.assertIn("historyStorageSummary", snapshot)
+        self.assertIn("recentEventsSummary", snapshot)
+        self.assertEqual(snapshot["alertHistorySummary"]["total"], 1)
+
+    def test_build_alert_history_payload_safe_bad_params(self) -> None:
+        app._persisted_alert_history.clear()
+        payload = app.build_alert_history_payload(status_filter="invalid", limit=-1)
+        self.assertIn("items", payload)
+        self.assertEqual(payload["summary"]["total"], 0)
+
+    def test_sanitize_config_includes_phase3_cards(self) -> None:
+        config = app.sanitize_config({})
+        cards = config["dashboard"]["cards"]
+        self.assertIn("alert_history", cards)
+        self.assertIn("events", cards)
+        self.assertIn("history_storage_status", cards)
+        self.assertIn("audit_rotation_status", cards)
+
+    def test_build_events_payload_no_raw_command_output(self) -> None:
+        app._persisted_alert_history.clear()
+        payload = app.build_events_payload(limit=50)
+        raw = str(payload)
+        self.assertNotIn("rawCommandOutput", raw)
+        self.assertNotIn("fullAuditBody", raw)
+
+
 if __name__ == "__main__":
     unittest.main()

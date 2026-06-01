@@ -358,6 +358,56 @@ def collect_established_connections() -> dict[str, Any]:
     return {"state": "ok", "rows": rows, "error": ""}
 
 
+def build_exposure_risk_labels(listener_rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    risk_labels: list[dict[str, Any]] = []
+    for row in listener_rows:
+        host = str(row.get("bind", "")).split(":")[0] if ":" in str(row.get("bind", "")) else str(row.get("bind", ""))
+        port = row.get("port")
+        process = row.get("process", "unknown")
+        exposure = row.get("exposure", "unknown")
+        
+        if exposure == "local-only":
+            risk_labels.append({
+                "risk": "low",
+                "reason": "Bound to loopback interface only",
+                "port": port,
+                "address": host,
+                "service": process,
+            })
+        elif exposure == "network-visible":
+            is_docker = "docker" in (process or "").lower()
+            is_dev_service = port in {3000, 5173, 8080, 8000}
+            is_wildcard = host in {"0.0.0.0", "::", "*"}
+            if is_wildcard and not is_docker:
+                risk = "high"
+                reason = f"Wildcard bind ({host}) exposes service on all interfaces"
+            elif is_docker:
+                risk = "medium"
+                reason = "Docker port exposed on network interface"
+            elif is_dev_service:
+                risk = "medium"
+                reason = f"Development service ({process}) bound to network interface"
+            else:
+                risk = "medium"
+                reason = f"Service ({process}) listening on network-visible interface"
+            risk_labels.append({
+                "risk": risk,
+                "reason": reason,
+                "port": port,
+                "address": host,
+                "service": process,
+            })
+        else:
+            risk_labels.append({
+                "risk": "unknown",
+                "reason": "Exposure scope could not be determined",
+                "port": port,
+                "address": host,
+                "service": process,
+            })
+    return risk_labels
+
+
 def collect_network_exposure() -> dict[str, Any]:
     listener_result = collect_listening_sockets()
     connection_result = collect_established_connections()
@@ -390,6 +440,8 @@ def collect_network_exposure() -> dict[str, Any]:
         f" • {len(connection_rows)} established"
     )
 
+    risk_labels = build_exposure_risk_labels(listener_rows)
+
     return {
         "state": state,
         "summary": summary,
@@ -402,6 +454,7 @@ def collect_network_exposure() -> dict[str, Any]:
         },
         "listeners": listener_rows[:HOST_OVERVIEW_MAX_LISTENERS],
         "connections": connection_rows[:HOST_OVERVIEW_MAX_CONNECTIONS],
+        "riskLabels": risk_labels,
         "error": " • ".join(errors),
         "notes": notes,
     }

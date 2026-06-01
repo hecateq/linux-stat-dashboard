@@ -1,0 +1,11 @@
+{
+  "sessionID": "ses_17d0254b0ffePPd1bMIy2DSETL",
+  "updatedAt": "2026-06-01T11:49:45.964Z",
+  "sources": {
+    "background-task": {
+      "state": "active",
+      "reason": "{\"status\":\"DONE\",\"handoff\":null,\"signalCount\":0,\"signals\":[]}",
+      "updatedAt": "2026-06-01T11:49:45.964Z"
+    }
+  }
+}

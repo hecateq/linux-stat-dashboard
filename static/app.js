@@ -1561,8 +1561,13 @@ async function applyServiceAction(serviceId, action) {
 
 function renderDiagnostics(data) {
   if (!data) {
+    renderDoctorPanel(null);
+    renderCapabilityMatrix(null);
     return;
   }
+
+  renderDoctorPanel(data);
+  renderCapabilityMatrix(data.capabilities);
 
   diagnosticsTimestampEl.textContent = data.timestamp ? `Snapshot at ${formatTimestamp(data.timestamp)}` : "Diagnostics snapshot";
 
@@ -1707,6 +1712,255 @@ function automationTone(status) {
   return "muted";
 }
 
+const phase2AlertsSummaryEl = document.getElementById("phase2-alerts-summary");
+const phase2AlertsListEl = document.getElementById("phase2-alerts-list");
+const doctorPanelSummaryEl = document.getElementById("doctor-panel-summary");
+const doctorCommandRowsEl = document.getElementById("doctor-command-rows");
+const doctorPermissionsMetaEl = document.getElementById("doctor-permissions-meta");
+const doctorIssuesListEl = document.getElementById("doctor-issues-list");
+const capabilityMatrixSummaryEl = document.getElementById("capability-matrix-summary");
+const capabilityMatrixRowsEl = document.getElementById("capability-matrix-rows");
+const exposureRiskSummaryEl = document.getElementById("exposure-risk-summary");
+const exposureRiskRowsEl = document.getElementById("exposure-risk-rows");
+const auditLogStatusSummaryEl = document.getElementById("audit-log-status-summary");
+const auditLogStatusMetaEl = document.getElementById("audit-log-status-meta");
+
+const alertHistorySummaryEl = document.getElementById("alert-history-summary");
+const alertHistoryMetaEl = document.getElementById("alert-history-meta");
+const alertHistoryListEl = document.getElementById("alert-history-list");
+const eventsSummaryEl = document.getElementById("events-summary");
+const eventsListEl = document.getElementById("events-list");
+const historyStorageSummaryEl = document.getElementById("history-storage-summary");
+const historyStorageMetaEl = document.getElementById("history-storage-meta");
+const auditRotationSummaryEl = document.getElementById("audit-rotation-summary");
+const auditRotationMetaEl = document.getElementById("audit-rotation-meta");
+
+function renderPhase2Alerts(alerts) {
+  if (!phase2AlertsSummaryEl || !phase2AlertsListEl) return;
+  const activeAlerts = Array.isArray(alerts) ? alerts : [];
+  if (activeAlerts.length === 0) {
+    phase2AlertsSummaryEl.textContent = "No active phase 2 alerts.";
+    phase2AlertsListEl.replaceChildren(createListItem("All metrics are within normal bounds.", "ok"));
+    return;
+  }
+  const criticalCount = activeAlerts.filter((a) => a.severity === "critical").length;
+  const warningCount = activeAlerts.filter((a) => a.severity === "warning").length;
+  phase2AlertsSummaryEl.textContent = `${activeAlerts.length} alert(s) — ${criticalCount} critical, ${warningCount} warning`;
+  const items = activeAlerts.map((alert) => {
+    const tone = alert.severity === "critical" ? "" : alert.severity === "warning" ? "" : "ok";
+    const severityLabel = alert.severity ? `[${alert.severity.toUpperCase()}] ` : "";
+    const categoryLabel = alert.category ? `${alert.category}: ` : "";
+    const valueInfo = alert.value != null && alert.threshold != null ? ` (${alert.value}${alert.unit || ""} / threshold ${alert.threshold}${alert.unit || ""})` : "";
+    return createListItem(`${severityLabel}${categoryLabel}${alert.title}${valueInfo} — ${alert.message}`, tone);
+  });
+  phase2AlertsListEl.replaceChildren(...items);
+}
+
+function renderDoctorPanel(diagnostics) {
+  if (!doctorPanelSummaryEl) return;
+  const doctor = diagnostics?.doctor || {};
+  const commands = doctor.commands || {};
+  const permissions = doctor.permissions || {};
+  const issues = doctor.issues || [];
+
+  const cmdNames = ["nvidia_smi", "nvidia_settings", "sensors", "smartctl", "systemctl", "docker", "ss", "kpackagetool6"];
+  const cmdLabels = {"nvidia_smi": "nvidia-smi", "nvidia_settings": "nvidia-settings", "sensors": "sensors", "smartctl": "smartctl", "systemctl": "systemctl", "docker": "docker", "ss": "ss", "kpackagetool6": "kpackagetool6"};
+  const cmdRows = cmdNames.map((key) => {
+    const cmd = commands[key] || {};
+    return createCellRow([cmdLabels[key] || key, createBadge(cmd.available ? "Available" : "Missing", cmd.available ? "ok" : "muted"), cmd.path || "-"]);
+  });
+  if (doctorCommandRowsEl) setRows(doctorCommandRowsEl, cmdRows);
+
+  if (doctorPermissionsMetaEl) {
+    const permChildren = [];
+    permChildren.push(createDiagItem("Fan write", permissions.fanWritePermission?.allowed ? "Allowed" : (permissions.fanWritePermission?.reason || "Blocked")));
+    permChildren.push(createDiagItem("Session env", permissions.sessionEnvironment?.available ? permissions.sessionEnvironment.sessionType : "Unavailable"));
+    permChildren.push(createDiagItem("Service boundary", permissions.serviceActionBoundary?.boundary || "unknown"));
+    permChildren.push(createDiagItem("Port binding", permissions.portBindingConflict?.status || "unknown"));
+    permChildren.push(createDiagItem("Config writable", permissions.configPathWritable ? "Yes" : "No"));
+    permChildren.push(createDiagItem("Data writable", permissions.dataPathWritable ? "Yes" : "No"));
+    doctorPermissionsMetaEl.replaceChildren(...permChildren);
+  }
+
+  if (doctorIssuesListEl) {
+    const issueItems = issues.length > 0 ? issues.map((issue) => {
+      const tone = issue.severity === "critical" ? "" : issue.severity === "warning" ? "" : "ok";
+      const sev = issue.severity ? `[${issue.severity.toUpperCase()}] ` : "";
+      return createListItem(`${sev}${issue.title} — ${issue.message}`, tone);
+    }) : [createListItem("No doctor issues detected.", "ok")];
+    doctorIssuesListEl.replaceChildren(...issueItems);
+    const issueCountText = issues.length > 0 ? `${issues.length} issue(s) detected` : "All checks passed";
+    doctorPanelSummaryEl.textContent = `Doctor: ${issueCountText}`;
+  }
+}
+
+function renderCapabilityMatrix(capabilities) {
+  if (!capabilityMatrixSummaryEl || !capabilityMatrixRowsEl) return;
+  const caps = capabilities || {};
+  const keys = Object.keys(caps);
+  if (keys.length === 0) {
+    capabilityMatrixSummaryEl.textContent = "Capability matrix unavailable.";
+    setRows(capabilityMatrixRowsEl, [createCellRow(["-", createBadge("Unavailable", "muted"), "No capability data"])]);
+    return;
+  }
+  const availableCount = keys.filter((k) => caps[k]?.available).length;
+  capabilityMatrixSummaryEl.textContent = `${availableCount}/${keys.length} capabilities available`;
+  const rows = keys.map((key) => {
+    const cap = caps[key] || {};
+    const label = key.replace(/([A-Z])/g, " $1").replace(/^./, (s) => s.toUpperCase()).trim();
+    return createCellRow([label, createBadge(cap.status || "unknown", cap.available ? "ok" : "muted"), cap.reason || "-"]);
+  });
+  setRows(capabilityMatrixRowsEl, rows);
+}
+
+function renderExposureRisk(riskLabels) {
+  if (!exposureRiskSummaryEl || !exposureRiskRowsEl) return;
+  const labels = Array.isArray(riskLabels) ? riskLabels : [];
+  if (labels.length === 0) {
+    exposureRiskSummaryEl.textContent = "No exposure risk data.";
+    setRows(exposureRiskRowsEl, [createCellRow(["-", "No listening sockets detected", "-", "-", "-"])]);
+    return;
+  }
+  const highCount = labels.filter((l) => l.risk === "high").length;
+  const mediumCount = labels.filter((l) => l.risk === "medium").length;
+  exposureRiskSummaryEl.textContent = `${labels.length} label(s) — ${highCount} high, ${mediumCount} medium`;
+  const rows = labels.map((label) => {
+    const tone = label.risk === "high" ? "danger" : label.risk === "medium" ? "warn" : "ok";
+    return createCellRow([createBadge(label.risk || "unknown", tone), label.reason || "-", label.port != null ? String(label.port) : "-", label.address || "-", label.service || "-"]);
+  });
+  setRows(exposureRiskRowsEl, rows);
+}
+
+function renderAuditLogStatus(metadata) {
+  if (!auditLogStatusSummaryEl || !auditLogStatusMetaEl) return;
+  const meta = metadata || {};
+  if (!meta.exists) {
+    auditLogStatusSummaryEl.textContent = "Audit log does not exist yet.";
+    auditLogStatusMetaEl.replaceChildren(createDiagItem("Status", createBadge("No log file", "muted")));
+    return;
+  }
+  const sizeMB = (meta.totalApproxBytes / 1024 / 1024).toFixed(2);
+  auditLogStatusSummaryEl.textContent = `${meta.entries} entries, ${sizeMB} MB — ${meta.rotationRecommended ? "Rotation recommended" : "Healthy"}`;
+  auditLogStatusMetaEl.replaceChildren(
+    createDiagItem("Entries", String(meta.entries)),
+    createDiagItem("Approx size", `${sizeMB} MB`),
+    createDiagItem("Rotation needed", meta.rotationRecommended ? "Yes" : "No"),
+    createDiagItem("Oldest entry", meta.oldestEntryAt ? formatTimestamp(meta.oldestEntryAt) : "N/A"),
+    createDiagItem("Newest entry", meta.newestEntryAt ? formatTimestamp(meta.newestEntryAt) : "N/A"),
+  );
+}
+
+function renderAlertHistory(alertHistory) {
+  if (!alertHistorySummaryEl || !alertHistoryMetaEl || !alertHistoryListEl) return;
+  const data = alertHistory || {};
+  const summary = data.summary || {};
+  const retention = data.retention || {};
+  const items = data.items || [];
+
+  if (items.length === 0) {
+    alertHistorySummaryEl.textContent = "No alerts recorded yet.";
+    alertHistoryMetaEl.replaceChildren(createDiagItem("Status", createBadge("Empty", "muted")));
+    alertHistoryListEl.replaceChildren(createListItem("Alert history will populate automatically as conditions are detected.", "ok"));
+    return;
+  }
+
+  const total = summary.total || 0;
+  const active = summary.active || 0;
+  const resolved = summary.resolved || 0;
+  alertHistorySummaryEl.textContent = `${total} total — ${active} active, ${resolved} resolved (max ${retention.maxRecords || 500} records)`;
+  alertHistoryMetaEl.replaceChildren(
+    createDiagItem("Total", String(total)),
+    createDiagItem("Active", String(active)),
+    createDiagItem("Resolved", String(resolved)),
+    createDiagItem("Max records", String(retention.maxRecords || 500)),
+  );
+
+  const listItems = items.map((item) => {
+    const tone = item.severity === "critical" ? "" : item.severity === "warning" ? "" : "ok";
+    const statusTag = item.status === "active" ? "[ACTIVE] " : "[RESOLVED] ";
+    const severityTag = item.severity ? `[${item.severity.toUpperCase()}] ` : "";
+    const valueInfo = item.lastValue != null ? ` (value: ${item.lastValue}${item.unit || ""})` : "";
+    const occInfo = item.occurrences > 1 ? ` • ${item.occurrences} occurrences` : "";
+    const suggestionInfo = item.suggestion ? ` — ${item.suggestion}` : "";
+    return createListItem(`${statusTag}${severityTag}${item.title}${valueInfo}${occInfo}${suggestionInfo}`, tone);
+  });
+  alertHistoryListEl.replaceChildren(...listItems);
+}
+
+function renderEvents(eventsData) {
+  if (!eventsSummaryEl || !eventsListEl) return;
+  const data = eventsData || {};
+  const summary = data.summary || {};
+  const items = data.items || [];
+
+  if (items.length === 0) {
+    eventsSummaryEl.textContent = "No events recorded yet.";
+    eventsListEl.replaceChildren(createListItem("Events will populate as alerts, audit actions, and diagnostics are collected.", "ok"));
+    return;
+  }
+
+  const severity = summary.severity || {};
+  eventsSummaryEl.textContent = `${summary.total || 0} events — ${severity.critical || 0} critical, ${severity.warning || 0} warning, ${severity.info || 0} info`;
+
+  const listItems = items.map((event) => {
+    let tone = "ok";
+    if (event.severity === "critical") tone = "";
+    else if (event.severity === "warning") tone = "";
+    else tone = "ok";
+    const typeTag = event.type ? `[${event.type.toUpperCase()}] ` : "";
+    const timeStr = event.timestamp ? formatTimestamp(event.timestamp) : "";
+    return createListItem(`${typeTag}${event.title} — ${event.message}${timeStr ? ` (${timeStr})` : ""}`, tone);
+  });
+  eventsListEl.replaceChildren(...listItems);
+}
+
+function renderHistoryStorageStatus(historyData) {
+  if (!historyStorageSummaryEl || !historyStorageMetaEl) return;
+  const metadata = historyData?.metadata || {};
+  const storagePath = metadata.storagePath || "unknown";
+  const entryCount = metadata.entryCount || 0;
+  const maxEntries = metadata.maxEntries || 0;
+  const oldest = metadata.oldestEntryAt ? formatTimestamp(metadata.oldestEntryAt) : "N/A";
+  const newest = metadata.newestEntryAt ? formatTimestamp(metadata.newestEntryAt) : "N/A";
+  const retentionPolicy = metadata.retentionPolicy || "unknown";
+  const sizeWarning = metadata.sizeWarning;
+
+  historyStorageSummaryEl.textContent = `${entryCount}/${maxEntries} entries — ${sizeWarning || "Healthy"}`;
+  historyStorageMetaEl.replaceChildren(
+    createDiagItem("Storage path", storagePath),
+    createDiagItem("Entries", `${entryCount} / ${maxEntries}`),
+    createDiagItem("Retention", retentionPolicy),
+    createDiagItem("Oldest entry", oldest),
+    createDiagItem("Newest entry", newest),
+    sizeWarning ? createDiagItem("Size warning", sizeWarning) : null,
+  );
+}
+
+function renderAuditRotationStatus(auditLogData) {
+  if (!auditRotationSummaryEl || !auditRotationMetaEl) return;
+  const meta = auditLogData?.auditLogMetadata || auditLogData?.metadata || {};
+  if (!meta.exists) {
+    auditRotationSummaryEl.textContent = "Audit log does not exist yet.";
+    auditRotationMetaEl.replaceChildren(createDiagItem("Status", createBadge("No log file", "muted")));
+    return;
+  }
+  const sizeMB = (meta.totalApproxBytes / 1024 / 1024).toFixed(2);
+  const rotationReason = meta.rotationReason;
+  const maxBytes = meta.maxRecommendedBytes ? `${(meta.maxRecommendedBytes / 1024 / 1024).toFixed(0)} MB` : "10 MB";
+  const archives = meta.archiveCandidates || [];
+  const archiveCount = archives.length;
+
+  auditRotationSummaryEl.textContent = `${meta.entries} entries, ${sizeMB} MB — ${rotationReason ? "Rotation needed" : "OK"}`;
+  const metaChildren = [
+    createDiagItem("Entries", String(meta.entries || 0)),
+    createDiagItem("Size", `${sizeMB} MB`),
+    createDiagItem("Max recommended", maxBytes),
+    createDiagItem("Rotation reason", rotationReason || "None — within limits"),
+    createDiagItem("Archives", String(archiveCount)),
+  ];
+  auditRotationMetaEl.replaceChildren(...metaChildren);
+}
+
 function renderAutomation(automation) {
   if (!automationSummaryEl || !automationRuleMetaEl) {
     return;
@@ -1837,6 +2091,7 @@ function renderHostOverview(data) {
     ...(notes.length ? notes.map((note) => createListItem(note)) : [createListItem("Host overview collectors look healthy.", "ok")]),
   );
 
+  renderExposureRisk(networkExposure.riskLabels);
   renderActionOverview();
 }
 
@@ -2173,6 +2428,7 @@ function renderMetrics(data) {
   renderDeveloperStatus(data.developer);
   renderHeartbeats(data.developer?.heartbeats);
   renderAutomation(data.automation);
+  renderPhase2Alerts(data.phase2Alerts);
   renderSettings(data.config, data.meta);
   renderActionOverview(data, dashboardState.lastHostOverview);
   setRefreshInterval(data.meta.refreshSeconds);
@@ -2297,6 +2553,21 @@ async function loadMetrics(options = {}) {
       });
       const diagnosticsPromise = loadDiagnostics({ signal: controller.signal });
       const hostOverviewPromise = loadHostOverview({ signal: controller.signal });
+      const auditLogPromise = requestJSON("/api/audit-log", {
+        timeoutMs: 5000,
+        signal: controller.signal,
+      }).then((auditData) => {
+        renderAuditLogStatus(auditData.metadata);
+        renderAuditRotationStatus(auditData);
+      }).catch(() => {});
+      const alertHistoryPromise = requestJSON("/api/alert-history", {
+        timeoutMs: 5000,
+        signal: controller.signal,
+      }).then((data) => renderAlertHistory(data)).catch(() => {});
+      const eventsPromise = requestJSON("/api/events", {
+        timeoutMs: 5000,
+        signal: controller.signal,
+      }).then((data) => renderEvents(data)).catch(() => {});
 
       const data = await requestJSON("/api/metrics", {
         timeoutMs: 12000,
@@ -2310,7 +2581,9 @@ async function loadMetrics(options = {}) {
       }
 
       try {
-        renderHistory(await historyPromise);
+        const historyData = await historyPromise;
+        renderHistory(historyData);
+        renderHistoryStorageStatus(historyData);
       } catch (historyError) {
         if (isAbortError(historyError)) {
           throw historyError;
@@ -2321,6 +2594,7 @@ async function loadMetrics(options = {}) {
       const [diagnosticsResult, hostOverviewResult] = await Promise.allSettled([
         diagnosticsPromise,
         hostOverviewPromise,
+        auditLogPromise,
       ]);
 
       if (diagnosticsResult.status === "rejected" && isAbortError(diagnosticsResult.reason)) {

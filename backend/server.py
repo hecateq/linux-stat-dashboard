@@ -38,6 +38,13 @@ from backend.automation import (
     _metric_history_samples,
     _heartbeat_state,
     _automation_rules_state,
+    _persisted_alert_history,
+    load_alert_history_from_disk,
+    sync_phase2_alerts_to_history,
+    build_alert_history_payload,
+    build_events_payload,
+    handle_audit_rotation,
+    collect_audit_log_rotation_metadata,
 )
 
 def parse_proc_uid(value: str | None) -> int | None:
@@ -489,6 +496,553 @@ def command_status(command: str) -> dict[str, Any]:
         "path": location or "",
     }
 
+
+def command_status_batch(commands: list[str]) -> dict[str, dict[str, Any]]:
+    result: dict[str, dict[str, Any]] = {}
+    for cmd in commands:
+        safe_key = cmd.replace("-", "_").replace(" ", "_")
+        result[safe_key] = command_status(cmd)
+    return result
+
+
+def build_doctor_permissions(config: dict[str, Any], port: int, fan_control: dict[str, Any]) -> dict[str, Any]:
+    """Check permission and environment constraints for the doctor payload."""
+    fan_write_reason = ""
+    if fan_control.get("available"):
+        if not fan_control.get("writeAllowed"):
+            fan_write_reason = fan_control.get("readOnlyReason") or "sudo -n nvidia-settings is not available for fan write operations."
+    else:
+        fan_write_reason = fan_control.get("reason") or "GPU fan control is not available."
+    
+    session_type = os.environ.get("XDG_SESSION_TYPE", "")
+    session_available = bool(session_type)
+    
+    sudo_process = run_process(["sudo", "-n", "true"])
+    service_action_boundary = "sudo available" if (sudo_process is not None and sudo_process.returncode == 0) else "sudo not available for service actions"
+    
+    port_conflict = detect_port_owner(port) if port else None
+    port_binding_status = "in_use" if port_conflict else "available"
+    
+    config_writable = os.access(str(CONFIG_DIR), os.W_OK) if CONFIG_DIR.exists() else CONFIG_DIR.parent.exists()
+    data_writable = os.access(str(DATA_DIR), os.W_OK) if DATA_DIR.exists() else DATA_DIR.parent.exists()
+    
+    return {
+        "fanWritePermission": {
+            "allowed": fan_control.get("writeAllowed", False),
+            "reason": fan_write_reason,
+        },
+        "sessionEnvironment": {
+            "available": session_available,
+            "sessionType": session_type or "unknown",
+            "waylandDisplay": bool(os.environ.get("WAYLAND_DISPLAY")),
+            "xDisplay": bool(os.environ.get("DISPLAY")),
+        },
+        "serviceActionBoundary": {
+            "boundary": service_action_boundary,
+            "sudoAvailable": sudo_process is not None and sudo_process.returncode == 0,
+        },
+        "portBindingConflict": {
+            "status": port_binding_status,
+            "port": port,
+            "details": port_conflict or "No conflict detected",
+        },
+        "configPathWritable": config_writable,
+        "dataPathWritable": data_writable,
+    }
+
+
+def build_capability_matrix(
+    config: dict[str, Any],
+    fan_control: dict[str, Any],
+    developer_services: list[dict[str, Any]],
+) -> dict[str, dict[str, Any]]:
+    commands_available = {
+        "nvidia_smi": bool(shutil.which("nvidia-smi")),
+        "nvidia_settings": bool(shutil.which("nvidia-settings")),
+        "rocm_smi": bool(shutil.which("rocm-smi")),
+        "sensors": bool(shutil.which("sensors")),
+        "smartctl": bool(shutil.which("smartctl")),
+        "docker": bool(shutil.which("docker")),
+        "systemctl": bool(shutil.which("systemctl")),
+        "ss": bool(shutil.which("ss")),
+        "kpackagetool6": bool(shutil.which("kpackagetool6")),
+    }
+    
+    docker_active = any(
+        s.get("id") == "docker" and s.get("active")
+        for s in developer_services
+    )
+    
+    capabilities: dict[str, dict[str, Any]] = {}
+    
+    capabilities["nvidiaTelemetry"] = {
+        "available": commands_available["nvidia_smi"],
+        "status": "available" if commands_available["nvidia_smi"] else "unavailable",
+        "reason": "" if commands_available["nvidia_smi"] else "nvidia-smi command not found",
+    }
+    capabilities["nvidiaFanWrite"] = {
+        "available": commands_available["nvidia_settings"] and fan_control.get("writeAllowed", False),
+        "status": "available" if (commands_available["nvidia_settings"] and fan_control.get("writeAllowed", False)) else "unavailable",
+        "reason": fan_control.get("readOnlyReason", "nvidia-settings not available") if not fan_control.get("writeAllowed") else "",
+    }
+    capabilities["amdTelemetry"] = {
+        "available": commands_available["rocm_smi"],
+        "status": "available" if commands_available["rocm_smi"] else "unavailable",
+        "reason": "" if commands_available["rocm_smi"] else "rocm-smi command not found (AMD GPU fallback unavailable)",
+    }
+    capabilities["sensors"] = {
+        "available": commands_available["sensors"],
+        "status": "available" if commands_available["sensors"] else "unavailable",
+        "reason": "" if commands_available["sensors"] else "lm-sensors command not found",
+    }
+    capabilities["smartHealth"] = {
+        "available": commands_available["smartctl"],
+        "status": "available" if commands_available["smartctl"] else "unavailable",
+        "reason": "" if commands_available["smartctl"] else "smartctl command not found",
+    }
+    capabilities["docker"] = {
+        "available": commands_available["docker"] and docker_active,
+        "status": "available" if (commands_available["docker"] and docker_active) else "unavailable",
+        "reason": "" if (commands_available["docker"] and docker_active) else ("docker command not found" if not commands_available["docker"] else "docker service is not active"),
+    }
+    capabilities["systemdUser"] = {
+        "available": commands_available["systemctl"],
+        "status": "available" if commands_available["systemctl"] else "unavailable",
+        "reason": "" if commands_available["systemctl"] else "systemctl command not found",
+    }
+    capabilities["hostExposure"] = {
+        "available": commands_available["ss"],
+        "status": "available" if commands_available["ss"] else "unavailable",
+        "reason": "" if commands_available["ss"] else "ss command not found",
+    }
+    capabilities["plasmaWidgetTooling"] = {
+        "available": commands_available["kpackagetool6"],
+        "status": "available" if commands_available["kpackagetool6"] else "unavailable",
+        "reason": "" if commands_available["kpackagetool6"] else "kpackagetool6 command not found (not a KDE Plasma 6 session)",
+    }
+    capabilities["historyPersistence"] = {
+        "available": True,
+        "status": "available",
+        "reason": "",
+    }
+    capabilities["auditLog"] = {
+        "available": True,
+        "status": "available",
+        "reason": "",
+    }
+    
+    return capabilities
+
+
+def build_doctor_issues(
+    config: dict[str, Any],
+    fan_control: dict[str, Any],
+    commands: dict[str, dict[str, Any]],
+    capabilities: dict[str, dict[str, Any]],
+    permissions: dict[str, Any],
+) -> list[dict[str, Any]]:
+    """Evaluate system state and generate doctor issues."""
+    issues: list[dict[str, Any]] = []
+    
+    if fan_control.get("available") and not fan_control.get("writeAllowed"):
+        issues.append({
+            "id": "fan_write_unavailable",
+            "severity": "warning",
+            "title": "GPU fan write is not available",
+            "message": fan_control.get("readOnlyReason") or "The current session cannot write GPU fan settings.",
+            "evidence": f"writeAllowed={fan_control.get('writeAllowed')}",
+            "suggestion": "Ensure sudo -n nvidia-settings works without password. Restart the dashboard service after login.",
+            "safeToAutoFix": False,
+        })
+    
+    if not commands.get("smartctl", {}).get("available"):
+        issues.append({
+            "id": "smart_unavailable",
+            "severity": "info",
+            "title": "SMART health monitoring is unavailable",
+            "message": "smartctl command is not installed. Disk health checks rely on this tool.",
+            "evidence": "smartctl command not found",
+            "suggestion": "Install smartmontools via your package manager (e.g., dnf install smartmontools).",
+            "safeToAutoFix": False,
+        })
+    
+    if not commands.get("sensors", {}).get("available"):
+        issues.append({
+            "id": "sensors_unavailable",
+            "severity": "info",
+            "title": "lm-sensors thermal monitoring is unavailable",
+            "message": "sensors command is not installed. CPU and system temperatures will be limited.",
+            "evidence": "sensors command not found",
+            "suggestion": "Install lm-sensors via your package manager (e.g., dnf install lm_sensors).",
+            "safeToAutoFix": False,
+        })
+    
+    if not commands.get("nvidia_smi", {}).get("available"):
+        issues.append({
+            "id": "nvidia_telemetry_unavailable",
+            "severity": "info",
+            "title": "NVIDIA GPU telemetry is unavailable",
+            "message": "nvidia-smi command not found. GPU metrics will not be available.",
+            "evidence": "nvidia-smi command not found",
+            "suggestion": "Install NVIDIA drivers and nvidia-smi, or ignore if no NVIDIA GPU is present.",
+            "safeToAutoFix": False,
+        })
+    
+    if permissions.get("portBindingConflict", {}).get("status") == "in_use":
+        issues.append({
+            "id": "port_binding_conflict",
+            "severity": "warning",
+            "title": "Dashboard port may have a conflict",
+            "message": f"Port {permissions['portBindingConflict']['port']} is already in use by another process.",
+            "evidence": permissions["portBindingConflict"].get("details", ""),
+            "suggestion": "Stop the conflicting service or choose a different port with --port.",
+            "safeToAutoFix": False,
+        })
+    
+    if not permissions.get("configPathWritable"):
+        issues.append({
+            "id": "config_path_not_writable",
+            "severity": "warning",
+            "title": "Configuration directory is not writable",
+            "message": f"The config directory {CONFIG_DIR} is not writable. Settings changes will not persist.",
+            "evidence": f"Config path: {CONFIG_DIR}",
+            "suggestion": "Ensure the directory exists and is writable by the dashboard user.",
+            "safeToAutoFix": False,
+        })
+    
+    return issues
+
+
+def build_phase2_alert_item(
+    alert_id: str,
+    category: str,
+    severity: str,
+    title: str,
+    message: str,
+    value: Any,
+    threshold: Any,
+    unit: str,
+    source: str,
+    now: int,
+    dedupe_key: str,
+    suggestion: str = "",
+    dismissible: bool = True,
+) -> dict[str, Any]:
+    return {
+        "id": alert_id,
+        "category": category,
+        "severity": severity,
+        "title": title,
+        "message": message,
+        "value": value,
+        "threshold": threshold,
+        "unit": unit,
+        "source": source,
+        "firstSeenAt": now,
+        "lastSeenAt": now,
+        "cooldownSeconds": DEFAULT_ALERT_COOLDOWN_SECONDS,
+        "dedupeKey": dedupe_key,
+        "suggestion": suggestion,
+        "dismissible": dismissible,
+    }
+
+
+def build_phase2_alerts(
+    cpu: dict[str, Any],
+    memory: dict[str, Any],
+    disks: list[dict[str, Any]],
+    temperatures: list[dict[str, Any]],
+    gpu_metrics: list[dict[str, Any]],
+    config: dict[str, Any],
+    fan_control: dict[str, Any],
+    developer_services: dict[str, Any],
+    now: int | None = None,
+) -> list[dict[str, Any]]:
+    """Build phase 2 smart alerts from current metric values."""
+    timestamp = int(now if now is not None else time.time())
+    alerts_config = config.get("alerts", {})
+    alerts_list: list[dict[str, Any]] = []
+    
+    cpu_total = float(cpu.get("totalPercent") or 0.0)
+    cpu_warn = 80.0
+    cpu_crit = 95.0
+    if cpu_total >= cpu_crit:
+        alerts_list.append(build_phase2_alert_item(
+            "high_cpu", "system", "critical",
+            "CPU usage is critically high",
+            f"Total CPU activity is {cpu_total:.1f}%. This may indicate a runaway process or sustained load.",
+            round(cpu_total, 1), cpu_crit, "%", "cpu", timestamp,
+            f"high_cpu|{alerts_config.get('cooldownSeconds', DEFAULT_ALERT_COOLDOWN_SECONDS)}",
+            "Check top processes panel for CPU-intensive tasks or consider lowering process priority.",
+        ))
+    elif cpu_total >= cpu_warn:
+        alerts_list.append(build_phase2_alert_item(
+            "high_cpu", "system", "warning",
+            "CPU usage is elevated",
+            f"Total CPU activity is {cpu_total:.1f}%.",
+            round(cpu_total, 1), cpu_warn, "%", "cpu", timestamp,
+            f"high_cpu|{alerts_config.get('cooldownSeconds', DEFAULT_ALERT_COOLDOWN_SECONDS)}",
+            "Monitor CPU usage; check top processes if sustained.",
+        ))
+    
+    ram_percent = float(memory.get("ram", {}).get("percent") or 0.0)
+    mem_warn = float(alerts_config.get("memoryWarning", 90))
+    mem_crit = float(alerts_config.get("memoryCritical", 96))
+    if ram_percent >= mem_crit:
+        alerts_list.append(build_phase2_alert_item(
+            "high_ram", "system", "critical",
+            "RAM usage is critically high",
+            f"RAM usage is {ram_percent:.1f}%. System may start swapping heavily.",
+            round(ram_percent, 1), mem_crit, "%", "memory", timestamp,
+            f"high_ram|{alerts_config.get('cooldownSeconds', DEFAULT_ALERT_COOLDOWN_SECONDS)}",
+            "Review running applications and consider freeing memory or adding more RAM.",
+        ))
+    elif ram_percent >= mem_warn:
+        alerts_list.append(build_phase2_alert_item(
+            "high_ram", "system", "warning",
+            "RAM usage is elevated",
+            f"RAM usage is {ram_percent:.1f}%.",
+            round(ram_percent, 1), mem_warn, "%", "memory", timestamp,
+            f"high_ram|{alerts_config.get('cooldownSeconds', DEFAULT_ALERT_COOLDOWN_SECONDS)}",
+            "Check running applications if memory pressure persists.",
+        ))
+    
+    swap_percent = float(memory.get("swap", {}).get("percent") or 0.0)
+    if swap_percent >= 50:
+        alerts_list.append(build_phase2_alert_item(
+            "high_swap", "system", "warning",
+            "Swap usage is high",
+            f"Swap usage is {swap_percent:.1f}%. Heavy swapping degrades performance.",
+            round(swap_percent, 1), 50, "%", "memory", timestamp,
+            f"high_swap|{alerts_config.get('cooldownSeconds', DEFAULT_ALERT_COOLDOWN_SECONDS)}",
+            "Consider adding more RAM or reducing memory pressure from running applications.",
+        ))
+    
+    for disk in disks:
+        disk_percent = float(disk.get("percent") or 0.0)
+        disk_id = disk.get("mountpoint", "unknown")
+        disk_warn = float(alerts_config.get("diskWarning", 92))
+        disk_crit = float(alerts_config.get("diskCritical", 97))
+        if disk_percent >= disk_crit:
+            alerts_list.append(build_phase2_alert_item(
+                f"high_disk:{disk_id}", "storage", "critical",
+                f"Disk {disk_id} is critically full",
+                f"Disk {disk_id} is {disk_percent:.1f}% full.",
+                round(disk_percent, 1), disk_crit, "%", f"disk:{disk_id}", timestamp,
+                f"high_disk:{disk_id}|{alerts_config.get('cooldownSeconds', DEFAULT_ALERT_COOLDOWN_SECONDS)}",
+                f"Free up space on {disk_id} or consider expanding the filesystem.",
+            ))
+        elif disk_percent >= disk_warn:
+            alerts_list.append(build_phase2_alert_item(
+                f"high_disk:{disk_id}", "storage", "warning",
+                f"Disk {disk_id} is getting full",
+                f"Disk {disk_id} is {disk_percent:.1f}% full.",
+                round(disk_percent, 1), disk_warn, "%", f"disk:{disk_id}", timestamp,
+                f"high_disk:{disk_id}|{alerts_config.get('cooldownSeconds', DEFAULT_ALERT_COOLDOWN_SECONDS)}",
+                f"Review disk usage on {disk_id} and clean up unnecessary files.",
+            ))
+    
+    if gpu_metrics:
+        gpu_temp = max((gpu.get("temperature") or 0) for gpu in gpu_metrics)
+        gpu_temp_warn = float(alerts_config.get("gpuTempWarning", 80))
+        gpu_temp_crit = float(alerts_config.get("gpuTempCritical", 87))
+        if gpu_temp >= gpu_temp_crit:
+            alerts_list.append(build_phase2_alert_item(
+                "high_gpu_temp", "hardware", "critical",
+                "GPU temperature is critically high",
+                f"GPU temperature is {gpu_temp}°C.",
+                gpu_temp, gpu_temp_crit, "°C", "gpu", timestamp,
+                f"high_gpu_temp|{alerts_config.get('cooldownSeconds', DEFAULT_ALERT_COOLDOWN_SECONDS)}",
+                "Check GPU fan speed and ambient cooling. Consider reducing GPU load.",
+            ))
+        elif gpu_temp >= gpu_temp_warn:
+            alerts_list.append(build_phase2_alert_item(
+                "high_gpu_temp", "hardware", "warning",
+                "GPU temperature is elevated",
+                f"GPU temperature is {gpu_temp}°C.",
+                gpu_temp, gpu_temp_warn, "°C", "gpu", timestamp,
+                f"high_gpu_temp|{alerts_config.get('cooldownSeconds', DEFAULT_ALERT_COOLDOWN_SECONDS)}",
+                "Monitor GPU cooling and fan speed.",
+            ))
+    
+    if fan_control.get("available") and not fan_control.get("writeAllowed"):
+        alerts_list.append(build_phase2_alert_item(
+            "fan_write_unavailable", "hardware", "warning",
+            "GPU fan write is blocked",
+            fan_control.get("readOnlyReason") or "Fan telemetry works but writes are not allowed.",
+            None, None, "", "fan", timestamp,
+            f"fan_write_unavailable|{alerts_config.get('cooldownSeconds', DEFAULT_ALERT_COOLDOWN_SECONDS)}",
+            "Restart the dashboard service after login, or re-run install-widget.sh.",
+            dismissible=False,
+        ))
+    
+    services = developer_services.get("services", []) if isinstance(developer_services, dict) else []
+    for service in services:
+        if not service.get("active") and service.get("detected"):
+            sid = service.get("id", "unknown")
+            alerts_list.append(build_phase2_alert_item(
+                f"service_down:{sid}", "service", "warning",
+                f"Service {service.get('label', sid)} is not active",
+                f"The {service.get('label', sid)} service ({service.get('unit', 'unknown')}) is not running.",
+                service.get("status", "unknown"), "active", "status", f"service:{sid}", timestamp,
+                f"service_down:{sid}|{alerts_config.get('cooldownSeconds', DEFAULT_ALERT_COOLDOWN_SECONDS)}",
+                f"Consider starting the service from the Developer Status panel.",
+                dismissible=True,
+            ))
+    
+    audit_meta = collect_audit_log_metadata()
+    if audit_meta.get("exists") and audit_meta.get("totalApproxBytes", 0) > 5 * 1024 * 1024:
+        alerts_list.append(build_phase2_alert_item(
+            "audit_log_growth", "system", "info",
+            "Audit log is growing",
+            f"Audit log is approximately {audit_meta['totalApproxBytes'] / 1024 / 1024:.1f} MB with {audit_meta.get('entries', 0)} entries.",
+            audit_meta.get("entries", 0), 5000, "entries", "audit", timestamp,
+            f"audit_log_growth|{alerts_config.get('cooldownSeconds', DEFAULT_ALERT_COOLDOWN_SECONDS)}",
+            "Consider rotating or trimming the audit log at ~/.local/share/linux-status-dashboard/actions.log",
+            dismissible=True,
+        ))
+    
+    return alerts_list
+
+
+def build_snapshot_payload(
+    cpu: dict[str, Any],
+    memory: dict[str, Any],
+    disks: list[dict[str, Any]],
+    gpu_metrics: list[dict[str, Any]],
+    temperatures: list[dict[str, Any]],
+    fan_control: dict[str, Any],
+    developer_services: dict[str, Any],
+    config: dict[str, Any],
+    host_overview: dict[str, Any] | None = None,
+    now: int | None = None,
+    alert_history_summary: dict[str, Any] | None = None,
+    audit_log_summary: dict[str, Any] | None = None,
+    history_storage_summary: dict[str, Any] | None = None,
+    recent_events_summary: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Build a lightweight read-only snapshot payload."""
+    timestamp = int(now if now is not None else time.time())
+    
+    alert_records = build_alert_records(memory, disks, temperatures, gpu_metrics, config)
+    phase2_alerts = build_phase2_alerts(cpu, memory, disks, temperatures, gpu_metrics, config, fan_control, developer_services, now=timestamp)
+    
+    score_payload = build_system_health(
+        {
+            "loadAverage": list(os.getloadavg()),
+            "cpuCount": os.cpu_count() or 1,
+        },
+        cpu,
+        memory,
+        disks,
+        build_cpu_thermal_payload(temperatures),
+        alert_records,
+        fan_control,
+        build_ping_payload(config, now=timestamp),
+    )
+    
+    capabilities = build_capability_matrix(config, fan_control, developer_services.get("services", []))
+    
+    services = developer_services.get("services", []) if isinstance(developer_services, dict) else []
+    service_states = {
+        s.get("id", "unknown"): {
+            "status": s.get("status", "unknown"),
+            "active": s.get("active", False),
+        }
+        for s in services
+    }
+    
+    host_exposure = {}
+    if host_overview:
+        host_exposure = {
+            "risk": host_overview.get("overall", {}).get("risk", "unknown"),
+            "summary": host_overview.get("overall", {}).get("summary", ""),
+            "networkVisible": host_overview.get("networkExposure", {}).get("counts", {}).get("networkVisible", 0),
+        }
+    
+    snapshot = {
+        "generatedAt": timestamp,
+        "healthScore": {
+            "score": score_payload["score"],
+            "status": score_payload["status"],
+            "summary": score_payload["summary"],
+            "factors": [
+                {"key": f["key"], "label": f["label"], "status": f["status"]}
+                for f in score_payload.get("factors", [])
+            ],
+        },
+        "activeAlerts": [
+            {
+                "id": a["id"],
+                "category": a["category"],
+                "severity": a["severity"],
+                "title": a["title"],
+                "message": a["message"],
+            }
+            for a in phase2_alerts
+        ],
+        "diagnostics": {
+            "commands": {
+                "nvidiaSmi": command_status("nvidia-smi"),
+                "sensors": command_status("sensors"),
+                "smartctl": command_status("smartctl"),
+                "docker": command_status("docker"),
+            },
+        },
+        "capabilities": capabilities,
+        "hostExposure": host_exposure,
+        "serviceStatus": service_states,
+        "fanControlState": {
+            "available": fan_control.get("available", False),
+            "mode": fan_control.get("mode", "unavailable"),
+            "writeAllowed": fan_control.get("writeAllowed", False),
+        },
+        "systemSummary": {
+            "hostname": socket.gethostname(),
+            "cpuPercent": round(float(cpu.get("totalPercent", 0.0)), 1),
+            "memoryPercent": round(float(memory.get("ram", {}).get("percent", 0.0)), 1),
+            "uptimeHuman": format_duration(read_uptime_seconds()),
+        },
+    }
+
+    if alert_history_summary is not None:
+        snapshot["alertHistorySummary"] = alert_history_summary
+    if audit_log_summary is not None:
+        snapshot["auditLogSummary"] = audit_log_summary
+    if history_storage_summary is not None:
+        snapshot["historyStorageSummary"] = history_storage_summary
+    if recent_events_summary is not None:
+        snapshot["recentEventsSummary"] = recent_events_summary
+
+    return snapshot
+
+
+def build_doctor_payload(
+    config: dict[str, Any],
+    port: int,
+    host: str,
+    fan_control: dict[str, Any],
+    developer_services: dict[str, Any],
+) -> dict[str, Any]:
+    """Build the doctor sub-payload for the diagnostics endpoint."""
+    commands_data = command_status_batch([
+        "nvidia-smi", "nvidia-settings", "sensors", "smartctl",
+        "systemctl", "docker", "ss", "kpackagetool6",
+    ])
+    
+    capabilities = build_capability_matrix(config, fan_control, developer_services.get("services", []))
+    
+    permissions = build_doctor_permissions(config, port, fan_control)
+    
+    issues = build_doctor_issues(config, fan_control, commands_data, capabilities, permissions)
+    
+    return {
+        "commands": commands_data,
+        "capabilities": capabilities,
+        "permissions": permissions,
+        "issues": issues,
+    }
+
 def read_service_log_excerpt(unit: str, scope: str, limit: int = SERVICE_LOG_LINE_LIMIT) -> dict[str, Any]:
     command = ["journalctl"]
     if scope == "user":
@@ -532,9 +1086,12 @@ def collect_diagnostics(port: int = DEFAULT_PORT, host: str = DEFAULT_HOST) -> d
     developer_services = collect_developer_services(watched_ports["watched"])
     fan_control = query_nvidia_fan_control(config)
     port_probe = probe_tcp_port("127.0.0.1", int(port))
+    timestamp = int(time.time())
+    
+    doctor = build_doctor_payload(config, port, host, fan_control, developer_services)
 
     return {
-        "timestamp": int(time.time()),
+        "timestamp": timestamp,
         "health": {
             "status": "ok",
             "host": str(host),
@@ -553,6 +1110,8 @@ def collect_diagnostics(port: int = DEFAULT_PORT, host: str = DEFAULT_HOST) -> d
             "node": command_status("node"),
             "python3": command_status("python3"),
         },
+        "doctor": doctor,
+        "capabilities": doctor["capabilities"],
         "config": inspect_config_state(),
         "fanControl": {
             "available": fan_control.get("available", False),
@@ -572,6 +1131,7 @@ def collect_diagnostics(port: int = DEFAULT_PORT, host: str = DEFAULT_HOST) -> d
             "fanEvents": read_recent_fan_events(6),
             "auditLog": read_recent_audit_entries(8),
         },
+        "auditLogMetadata": collect_audit_log_rotation_metadata(),
         "serviceLogs": collect_recent_service_logs(developer_services["services"]),
     }
 
@@ -700,6 +1260,12 @@ def collect_metrics() -> dict[str, Any]:
         fan_control,
         ping,
     )
+    phase2_alerts = build_phase2_alerts(
+        cpu, memory, disks, temperatures, gpu_metrics, config,
+        fan_control, developer_services,
+        now=timestamp,
+    )
+    sync_phase2_alerts_to_history(phase2_alerts, now=timestamp)
     cpu["thermal"] = cpu_thermal
 
     payload = {
@@ -742,6 +1308,7 @@ def collect_metrics() -> dict[str, Any]:
         },
         "alerts": alerts,
         "alertHistory": alert_history,
+        "phase2Alerts": phase2_alerts,
         "auditLog": read_recent_audit_entries(),
         "notes": sensor_notes + gpu_notes + gpu_process_notes,
     }
@@ -792,7 +1359,11 @@ class DashboardHandler(SimpleHTTPRequestHandler):
             return
 
         if parsed.path == "/api/audit-log":
-            self.respond_with_json({"entries": read_recent_audit_entries()})
+            metadata = collect_audit_log_metadata()
+            self.respond_with_json({
+                "entries": read_recent_audit_entries(),
+                "metadata": metadata,
+            })
             return
 
         if parsed.path == "/api/history":
@@ -817,11 +1388,80 @@ class DashboardHandler(SimpleHTTPRequestHandler):
             self.respond_with_json(build_heartbeat_payload())
             return
 
+        if parsed.path == "/api/alert-history":
+            status_filter = (query.get("status") or [None])[0]
+            try:
+                limit_raw = int((query.get("limit") or ["50"])[0])
+                limit = max(1, min(limit_raw, ALERT_HISTORY_MAX_RECORDS))
+            except (ValueError, TypeError):
+                limit = ALERT_HISTORY_DEFAULT_LIMIT
+            if status_filter not in ("active", "resolved", None):
+                status_filter = None
+            self.respond_with_json(build_alert_history_payload(status_filter=status_filter, limit=limit))
+            return
+
+        if parsed.path == "/api/events":
+            try:
+                limit_raw = int((query.get("limit") or [str(DEFAULT_EVENT_LIMIT)])[0])
+                limit = max(1, min(limit_raw, MAX_EVENT_LIMIT))
+            except (ValueError, TypeError):
+                limit = DEFAULT_EVENT_LIMIT
+            self.respond_with_json(build_events_payload(limit=limit))
+            return
+
+        if parsed.path == "/api/snapshot":
+            config = load_config()
+            cpu_metrics = collect_cpu_metrics()
+            memory_metrics = collect_memory_metrics()
+            disk_metrics = collect_disk_metrics()
+            temperatures, _, _ = collect_sensor_metrics()
+            gpu_metrics, gpu_temps, _ = collect_gpu_metrics()
+            temperatures.extend(gpu_temps)
+            fan_control = query_nvidia_fan_control(config)
+            watched_ports = collect_watched_ports(config)
+            dev_services = collect_developer_services(watched_ports["watched"])
+            host_overview = build_host_overview_payload()
+            alert_history_data = build_alert_history_payload(status_filter="active", limit=5)
+            events_data = build_events_payload(limit=5)
+            history_data = build_history_payload()
+            audit_meta = collect_audit_log_rotation_metadata()
+            snapshot = build_snapshot_payload(
+                cpu=cpu_metrics,
+                memory=memory_metrics,
+                disks=disk_metrics,
+                temperatures=temperatures,
+                gpu_metrics=gpu_metrics,
+                fan_control=fan_control,
+                developer_services=dev_services,
+                config=config,
+                host_overview=host_overview,
+                alert_history_summary=alert_history_data.get("summary"),
+                audit_log_summary={
+                    "exists": audit_meta.get("exists", False),
+                    "entries": audit_meta.get("entries", 0),
+                    "totalApproxBytes": audit_meta.get("totalApproxBytes", 0),
+                    "rotationRecommended": audit_meta.get("rotationRecommended", False),
+                    "rotationReason": audit_meta.get("rotationReason"),
+                },
+                history_storage_summary={
+                    "storagePath": str(HISTORY_LOG_PATH),
+                    "entryCount": history_data.get("sampleCount", 0),
+                    "maxEntries": METRIC_HISTORY_MAX_SAMPLES,
+                    "retentionSeconds": METRIC_HISTORY_RETENTION_SECONDS,
+                },
+                recent_events_summary={
+                    "total": events_data.get("summary", {}).get("total", 0),
+                    "severity": events_data.get("summary", {}).get("severity", {}),
+                },
+            )
+            self.respond_with_json(snapshot)
+            return
+
         super().do_GET()
 
     def do_POST(self) -> None:
         parsed = urlparse(self.path)
-        if parsed.path not in {"/api/fan-control", "/api/config", "/api/v1/heartbeat", "/api/process-action", "/api/service-action"}:
+        if parsed.path not in {"/api/fan-control", "/api/config", "/api/v1/heartbeat", "/api/process-action", "/api/service-action", "/api/audit-log/rotate"}:
             self.respond_with_json({"ok": False, "message": "Route not found."}, status=HTTPStatus.NOT_FOUND)
             return
 
@@ -893,6 +1533,18 @@ class DashboardHandler(SimpleHTTPRequestHandler):
                 return
             _, status, response = handle_service_action(payload)
             self.respond_with_json(response, status=status)
+            return
+
+        if parsed.path == "/api/audit-log/rotate":
+            if not self.is_local_client():
+                self.respond_with_json(
+                    {"ok": False, "message": "Audit log rotation is restricted to localhost clients."},
+                    status=HTTPStatus.FORBIDDEN,
+                )
+                return
+            success, message, details = handle_audit_rotation()
+            status = HTTPStatus.OK if success else HTTPStatus.CONFLICT
+            self.respond_with_json({"ok": success, "message": message, "details": details}, status=status)
             return
 
         if not self.is_local_client():
@@ -973,6 +1625,7 @@ def main() -> int:
     print(f"Dashboard is running at http://{args.host}:{args.port}")
 
     load_history_from_disk()
+    load_alert_history_from_disk()
     threading.Thread(target=automation_loop, name="automation-loop", daemon=True).start()
 
 

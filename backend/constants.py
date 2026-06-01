@@ -223,6 +223,15 @@ DEFAULT_CONFIG: dict[str, Any] = {
             "automation",
             "diagnostics",
             "host_overview",
+            "phase2_alerts",
+            "doctor_panel",
+            "capability_matrix",
+            "exposure_risk",
+            "audit_log_status",
+            "alert_history",
+            "events",
+            "history_storage_status",
+            "audit_rotation_status",
         ],
     },
     "fan": {
@@ -286,6 +295,13 @@ METRIC_HISTORY_RETENTION_SECONDS = 3600
 METRIC_HISTORY_MAX_SAMPLES = 720
 METRIC_HISTORY_MIN_INTERVAL_SECONDS = 1
 HISTORY_LOG_PATH = DATA_DIR / "history.jsonl"
+ALERTS_LOG_PATH = DATA_DIR / "alerts.jsonl"
+ALERT_HISTORY_MAX_RECORDS = 500
+ALERT_HISTORY_DEFAULT_LIMIT = 50
+DEFAULT_EVENT_LIMIT = 50
+MAX_EVENT_LIMIT = 200
+AUDIT_LOG_ROTATION_MAX_BYTES = 10 * 1024 * 1024
+AUDIT_LOG_ROTATION_MAX_ENTRIES = 5000
 
 
 TEMPERATURE_TOKENS = (

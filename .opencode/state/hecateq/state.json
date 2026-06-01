@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "last_updated": "2026-06-01T11:53:57.543Z",
+  "handoff": {
+    "active": {
+      "status": null,
+      "target": "return_to_caller",
+      "signalCount": 1,
+      "signalNames": [
+        "python_backend_ready"
+      ],
+      "timestamp": "2026-06-01T11:53:57.543Z",
+      "source": "direct"
+    },
+    "history": [
+      {
+        "status": null,
+        "target": "return_to_caller",
+        "signalCount": 1,
+        "signalNames": [
+          "python_backend_ready"
+        ],
+        "timestamp": "2026-06-01T11:53:57.543Z",
+        "source": "direct"
+      },
+      {
+        "status": "DONE",
+        "target": null,
+        "signalCount": 0,
+        "signalNames": [],
+        "timestamp": "2026-06-01T11:49:45.963Z",
+        "source": "direct"
+      },
+      {
+        "status": "DONE",
+        "target": "return_to_caller",
+        "signalCount": 1,
+        "signalNames": [
+          "tests_passed"
+        ],
+        "timestamp": "2026-06-01T11:25:44.778Z",
+        "source": "direct"
+      },
+      {
+        "status": "DONE",
+        "target": "return_to_caller",
+        "signalCount": 1,
+        "signalNames": [
+          "contract_verified"
+        ],
+        "timestamp": "2026-06-01T11:23:55.072Z",
+        "source": "direct"
+      },
+      {
+        "status": "DONE",
+        "target": "return_to_parent_for_routing",
+        "signalCount": 1,
+        "signalNames": [
+          "architectural_guidance_ready"
+        ],
+        "timestamp": "2026-06-01T11:14:37.560Z",
+        "source": "direct"
+      }
+    ]
+  },
+  "signal_registry": {
+    "pending": [],
+    "consumed": []
+  },
+  "routing": {
+    "active_target": null,
+    "queue": [],
+    "decisions": []
+  },
+  "delegation": {
+    "pending": [],
+    "history": [],
+    "routingDepth": 0
+  },
+  "migrations": {
+    "completed": [],
+    "last_run": null
+  }
+}
