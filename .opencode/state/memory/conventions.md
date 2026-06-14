@@ -12,13 +12,19 @@ Last updated: 2026-06-01
 - TODO
 
 ## Framework Patterns
-- TODO
+
+- React functional components with hooks
 
 ## Generated Files
 - TODO
 
 ## Test Conventions
 - TODO
+
+
+
+
+
 
 
 

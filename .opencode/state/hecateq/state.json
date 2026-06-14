@@ -1,18 +1,38 @@
 {
   "schema_version": 1,
-  "last_updated": "2026-06-01T11:53:57.543Z",
+  "last_updated": "2026-06-01T15:07:54.220Z",
   "handoff": {
     "active": {
-      "status": null,
+      "status": "DONE",
       "target": "return_to_caller",
       "signalCount": 1,
       "signalNames": [
         "python_backend_ready"
       ],
-      "timestamp": "2026-06-01T11:53:57.543Z",
+      "timestamp": "2026-06-01T15:07:54.220Z",
       "source": "direct"
     },
     "history": [
+      {
+        "status": "DONE",
+        "target": "return_to_caller",
+        "signalCount": 1,
+        "signalNames": [
+          "python_backend_ready"
+        ],
+        "timestamp": "2026-06-01T15:07:54.220Z",
+        "source": "direct"
+      },
+      {
+        "status": "DONE",
+        "target": "return_to_caller",
+        "signalCount": 1,
+        "signalNames": [
+          "qml_fix_applied"
+        ],
+        "timestamp": "2026-06-01T13:48:27.129Z",
+        "source": "direct"
+      },
       {
         "status": null,
         "target": "return_to_caller",

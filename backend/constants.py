@@ -232,6 +232,13 @@ DEFAULT_CONFIG: dict[str, Any] = {
             "events",
             "history_storage_status",
             "audit_rotation_status",
+            "automation_control_center",
+            "audit_explorer",
+            "notification_center",
+            "settings_control_center",
+            "history_management",
+            "metric_performance",
+            "health_timeline",
         ],
     },
     "fan": {
@@ -243,6 +250,10 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "widget": {
         "expanded": False,
         "layout": "normal",
+        "showHealthScore": True,
+        "showAlertBadge": True,
+        "showNotificationBadge": True,
+        "showBackendStatus": True,
         "cards": [
             "summary",
             "cpu",
@@ -263,6 +274,8 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "diskWarning": 92,
         "diskCritical": 97,
         "cooldownSeconds": DEFAULT_ALERT_COOLDOWN_SECONDS,
+        "maxRecords": 500,
+        "resolvedRetentionDays": 7,
     },
     "developer": {
         "watchedPorts": copy.deepcopy(DEFAULT_WATCHED_PORTS),
@@ -273,6 +286,10 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "timeoutSeconds": 1.0,
     },
     "automation": {
+        "ui": {
+            "showSuggestions": True,
+            "showRecentHistory": True,
+        },
         "fanCurveSelfHeal": {
             "enabled": True,
             "cooldownSeconds": 900,
@@ -280,7 +297,41 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "diskSpaceAlert": {
             "enabled": True,
             "cooldownSeconds": 1800,
-        }
+        },
+        "maxRecords": 500,
+    },
+    "history": {
+        "metrics": {
+            "maxSamples": 720,
+            "retentionSeconds": 3600,
+            "sizeWarningBytes": 5242880,
+        },
+    },
+    "audit": {
+        "rotation": {
+            "enabled": False,
+            "mode": "suggested",
+            "maxBytes": 10485760,
+            "maxEntries": 5000,
+            "keepArchives": 5,
+        },
+    },
+}
+
+# Phase 10 — Metrics Performance & Health Timeline
+HEALTH_TIMELINE_PATH = DATA_DIR / "health-timeline.jsonl"
+HEALTH_TIMELINE_MAX_RECORDS = 1000
+HEALTH_TIMELINE_DEFAULT_LIMIT = 100
+HEALTH_TIMELINE_SLOW_COLLECTOR_THRESHOLD_MS = 2000
+
+DEFAULT_PERFORMANCE_CONFIG: dict[str, Any] = {
+    "performance": {
+        "slowCollectorThresholdMs": 2000,
+        "metricsPerformanceEnabled": True,
+    },
+    "healthTimeline": {
+        "enabled": True,
+        "maxRecords": 1000,
     },
 }
 
@@ -288,6 +339,18 @@ AUTOMATION_FAN_CURVE_TRIGGER_SAMPLES = 3
 AUTOMATION_MIN_COOLDOWN_SECONDS = 60
 AUTOMATION_MAX_COOLDOWN_SECONDS = 86400
 AUTOMATION_EVALUATION_INTERVAL_SECONDS = 30
+
+# Phase 4 — Automation Registry & History
+AUTOMATION_HISTORY_PATH = DATA_DIR / "automation-history.jsonl"
+AUTOMATION_HISTORY_MAX_RECORDS = 500
+AUTOMATION_HISTORY_DEFAULT_LIMIT = 50
+
+# Phase 4 — Audit Rotation Policy Config Defaults
+AUDIT_ROTATION_DEFAULT_ENABLED = False
+AUDIT_ROTATION_DEFAULT_MODE = "suggested"
+AUDIT_ROTATION_DEFAULT_MAX_BYTES = 10485760  # 10 MB
+AUDIT_ROTATION_DEFAULT_MAX_ENTRIES = 5000
+AUDIT_ROTATION_DEFAULT_KEEP_ARCHIVES = 5
 
 PROC_ROOT = Path("/proc")
 DISK_SECTOR_BYTES = 512
@@ -302,6 +365,58 @@ DEFAULT_EVENT_LIMIT = 50
 MAX_EVENT_LIMIT = 200
 AUDIT_LOG_ROTATION_MAX_BYTES = 10 * 1024 * 1024
 AUDIT_LOG_ROTATION_MAX_ENTRIES = 5000
+
+# Phase 5 — Notification & Response Center
+NOTIFICATIONS_LOG_PATH = DATA_DIR / "notifications.jsonl"
+NOTIFICATION_MAX_RECORDS = 500
+NOTIFICATION_DEFAULT_LIMIT = 50
+NOTIFICATION_MAX_LIMIT = 200
+NOTIFICATION_COOLDOWN_DEFAULT = 900  # 15 minutes
+NOTIFICATION_QUIET_HOURS_START_DEFAULT = "23:00"
+NOTIFICATION_QUIET_HOURS_END_DEFAULT = "07:00"
+NOTIFICATION_SNOOZE_MIN_SECONDS = 60
+NOTIFICATION_SNOOZE_MAX_SECONDS = 86400
+NOTIFICATION_SNOOZE_DEFAULT_SECONDS = 3600
+NOTIFICATION_TEST_TITLE_MAX_LENGTH = 120
+NOTIFICATION_TEST_MESSAGE_MAX_LENGTH = 500
+DESKTOP_NOTIFY_COMMANDS = ("notify-send", "kdialog", "qdbus", "qdbus-qt6", "dbus-send")
+
+DEFAULT_NOTIFICATION_CONFIG: dict[str, Any] = {
+    "notifications": {
+        "enabled": False,
+        "maxRecords": 500,
+        "desktop": {
+            "enabled": False,
+            "command": "auto",
+            "minSeverity": "critical",
+        },
+        "dashboard": {
+            "enabled": True,
+            "minSeverity": "warning",
+        },
+        "cooldownSeconds": NOTIFICATION_COOLDOWN_DEFAULT,
+        "quietHours": {
+            "enabled": False,
+            "start": NOTIFICATION_QUIET_HOURS_START_DEFAULT,
+            "end": NOTIFICATION_QUIET_HOURS_END_DEFAULT,
+        },
+        "categories": {
+            "cpu": True,
+            "memory": True,
+            "disk": True,
+            "gpu": True,
+            "fan": True,
+            "service": True,
+            "host": True,
+            "system": True,
+        },
+    },
+}
+
+NOTIFICATION_SEVERITIES = ("info", "warning", "critical")
+NOTIFICATION_STATUSES = ("queued", "sent", "suppressed", "failed", "dismissed", "snoozed")
+NOTIFICATION_CHANNELS = ("dashboard", "desktop")
+NOTIFICATION_CATEGORIES = ("cpu", "memory", "disk", "gpu", "fan", "service", "host", "system")
 
 
 TEMPERATURE_TOKENS = (

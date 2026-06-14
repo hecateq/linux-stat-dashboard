@@ -14,45 +14,45 @@
       <header class="hero" aria-labelledby="page-title">
         <div class="hero-copy-block">
           <div class="hero-kicker-row">
-            <p class="eyebrow">Loopback-only command center</p>
-            <span class="hero-inline-note">Status-first, risk-aware, operator-friendly</span>
+            <p class="eyebrow">Sadece Geri Döngü (Loopback) komut merkezi</p>
+            <span class="hero-inline-note">Durum öncelikli, riske duyarlı, operatör dostu</span>
           </div>
-          <h1 id="page-title">Linux Status Dashboard</h1>
+          <h1 id="page-title">Linux Durum Paneli</h1>
           <p class="hero-copy">
-            A calmer local operations cockpit for thermals, performance, network exposure, automation and safe fan control—refined for faster scanning, clearer state changes and smoother workspace hand-offs.
+            Sıcaklıklar, performans, ağ maruziyeti, otomasyon ve güvenli fan kontrolü için daha sakin bir yerel operasyon kokpiti — daha hızlı tarama, daha net durum değişiklikleri ve daha sorunsuz çalışma alanı geçişleri için optimize edildi.
           </p>
           <nav class="command-strip dashboard-page-nav" aria-label="Dashboard pages">
             <button type="button" class="command-link page-link is-active" data-page-link data-page-target="overview" aria-pressed="true">Overview</button>
-            <button type="button" class="command-link page-link" data-page-link data-page-target="controls" aria-pressed="false">Controls</button>
-            <button type="button" class="command-link page-link" data-page-link data-page-target="monitoring" aria-pressed="false">Monitoring</button>
-            <button type="button" class="command-link page-link" data-page-link data-page-target="advanced" aria-pressed="false">Deep dive</button>
+            <button type="button" class="command-link page-link" data-page-link data-page-target="operations" aria-pressed="false">Operations</button>
+            <button type="button" class="command-link page-link" data-page-link data-page-target="history" aria-pressed="false">History</button>
+            <button type="button" class="command-link page-link" data-page-link data-page-target="settings" aria-pressed="false">Settings</button>
           </nav>
-          <p class="page-nav-note">Open one workspace at a time: overview for triage, controls for changes, monitoring for live load, deep dive for history and diagnostics.</p>
+          <p class="page-nav-note">Aynı anda tek bir çalışma alanı açın: analiz için genel bakış, canlı yük ve kontroller için işlemler, günlük ve dışa aktarma için geçmiş, yapılandırma için ayarlar.</p>
           <div class="hero-pill-row" aria-label="Dashboard principles">
-            <span class="hero-pill">Local only</span>
-            <span class="hero-pill">Action-guided layout</span>
-            <span class="hero-pill">Accessible contrast</span>
-            <span class="hero-pill">Progressive disclosure</span>
+            <span class="hero-pill">Sadece Yerel</span>
+            <span class="hero-pill">Eylem Kılavuzlu Düzen</span>
+            <span class="hero-pill">Erişilebilir Kontrast</span>
+            <span class="hero-pill">Kademeli Gösterim</span>
           </div>
         </div>
         <div class="hero-meta" aria-label="Current dashboard status">
           <div class="chip">
-            <span class="chip-label">Host</span>
-            <strong id="hostname">Loading...</strong>
+            <span class="chip-label">Sunucu</span>
+            <strong id="hostname">Yükleniyor...</strong>
           </div>
           <div class="chip">
-            <span class="chip-label">Refresh</span>
+            <span class="chip-label">Yenileme</span>
             <strong id="refresh-rate">5s</strong>
           </div>
           <div class="chip success" role="status" aria-live="polite">
-            <span class="chip-label">Status</span>
-            <strong id="health-state">Online</strong>
+            <span class="chip-label">Durum</span>
+            <strong id="health-state">Çevrimiçi</strong>
           </div>
           <article class="hero-brief panel" aria-labelledby="hero-brief-heading">
-            <p class="section-label">Operator guidance</p>
-            <h2 id="hero-brief-heading">Scan the summary, trust the action cards, then drill into the panel they open.</h2>
+            <p class="section-label">Operatör Kılavuzu</p>
+            <h2 id="hero-brief-heading">Özeti inceleyin, eylem kartlarına güvenin ve ardından açtıkları panellere odaklanın.</h2>
             <p class="panel-copy">
-              Live telemetry stays visible. Dense diagnostics, audit trails, and lower-frequency context stay collapsed until they are worth your attention.
+              Canlı telemetri görünür kalır. Yoğun teşhisler, denetim günlükleri ve düşük frekanslı bilgiler dikkatinizi çekene kadar kapalı kalır.
             </p>
           </article>
         </div>
@@ -60,16 +60,45 @@
 
       <section class="operations-ribbon panel" aria-labelledby="operations-heading" data-sync-state="loading">
         <div class="operations-ribbon-copy">
-          <p class="section-eyebrow">Live operations</p>
-          <h2 id="operations-heading">Connecting to local telemetry…</h2>
-          <p class="panel-copy" id="operations-detail">Preparing the first refresh cycle and optional host/diagnostics snapshots.</p>
+          <p class="section-eyebrow">Canlı Operasyonlar</p>
+          <h2 id="operations-heading">Yerel telemetriye bağlanıyor…</h2>
+          <p class="panel-copy" id="operations-detail">İlk yenileme döngüsü ve isteğe bağlı sistem/teşhis anlık görüntüleri hazırlanıyor.</p>
         </div>
         <div class="operations-ribbon-actions">
-          <button type="button" class="primary-button subtle-button" id="manual-refresh-btn">Refresh now</button>
+          <button type="button" class="primary-button subtle-button" id="manual-refresh-btn">Şimdi yenile</button>
           <div class="operations-chip-grid" aria-label="Live dashboard status">
-            <span class="small-chip ops-chip" id="active-workspace-chip">Workspace: Overview</span>
-            <span class="small-chip ops-chip" id="refresh-countdown">Next refresh: pending</span>
+            <span class="small-chip ops-chip" id="active-workspace-chip">Çalışma Alanı: Genel Bakış</span>
+            <span class="small-chip ops-chip" id="refresh-countdown">Sonraki yenileme: bekleniyor</span>
           </div>
+        </div>
+      </section>
+
+      <section class="status-header" id="status-header-bar" aria-label="Dashboard status overview">
+        <div class="status-header-items">
+          <span class="status-header-chip">
+            <span class="status-header-label">Sağlık</span>
+            <strong class="status-header-value" id="status-health-score">-</strong>
+          </span>
+          <span class="status-header-chip">
+            <span class="status-header-label">Uyarılar</span>
+            <strong class="status-header-value" id="status-alert-count">-</strong>
+          </span>
+          <span class="status-header-chip">
+            <span class="status-header-label">Sunucu</span>
+            <strong class="status-header-value" id="status-backend-state">Kontrol ediliyor...</strong>
+          </span>
+          <span class="status-header-chip">
+            <span class="status-header-label">Bildirimler</span>
+            <strong class="status-header-value" id="status-notif-summary">-</strong>
+          </span>
+          <span class="status-header-chip">
+            <span class="status-header-label">Depolama</span>
+            <strong class="status-header-value" id="status-storage-warnings">-</strong>
+          </span>
+          <span class="status-header-chip">
+            <span class="status-header-label">Yenileme</span>
+            <strong class="status-header-value" id="status-last-refresh">-</strong>
+          </span>
         </div>
       </section>
 
@@ -80,10 +109,10 @@
       <section class="dashboard-section summary-section" aria-labelledby="summary-heading">
         <div class="section-heading">
           <div>
-            <p class="section-eyebrow">Overview lane</p>
-            <h2 id="summary-heading">Critical health signals first</h2>
+            <p class="section-eyebrow">Genel Bakış Şeridi</p>
+            <h2 id="summary-heading">Öncelikli Kritik Sağlık Sinyalleri</h2>
           </div>
-          <p class="section-copy">The first scan gives you system stability, thermal pressure, memory headroom and exposure risk without opening a single detail panel.</p>
+          <p class="section-copy">Tek bir detay panelini açmaya gerek kalmadan sistem kararlılığı, termal basınç, bellek alanı ve maruz kalma riskini ilk bakışta görebilirsiniz.</p>
         </div>
 
         <section class="cards-grid" id="summary-cards" data-panel="summary" aria-label="System summary cards">
@@ -135,46 +164,46 @@
       <section class="dashboard-section action-overview-section" aria-labelledby="action-overview-heading">
         <div class="section-heading">
           <div>
-            <p class="section-eyebrow">Recommended next move</p>
-            <h2 id="action-overview-heading">Action-oriented triage</h2>
+            <p class="section-eyebrow">Önerilen Sonraki Adım</p>
+            <h2 id="action-overview-heading">Eylem Odaklı Triyaj</h2>
           </div>
-          <p class="section-copy">Each card translates live telemetry into the next panel worth opening so you spend less time scanning and more time responding.</p>
+          <p class="section-copy">Her bir kart, canlı telemetriyi açmaya değer bir sonraki panele yönlendirerek taramaya daha az, yanıt vermeye daha fazla zaman ayırmanızı sağlar.</p>
         </div>
 
         <div class="action-grid" id="action-overview-cards" aria-label="Action-oriented overview cards">
           <article class="panel action-card action-card-priority">
-            <p class="action-card-label">Priority now</p>
-            <h3 class="action-card-title" id="action-priority-title">Assessing current attention point…</h3>
-            <p class="action-card-copy" id="action-priority-copy">Waiting for the first metrics sample.</p>
-            <button type="button" class="secondary-button action-card-button" id="action-priority-button">Open alerts</button>
+            <p class="action-card-label">Şu anki Öncelik</p>
+            <h3 class="action-card-title" id="action-priority-title">Mevcut dikkat noktası değerlendiriliyor…</h3>
+            <p class="action-card-copy" id="action-priority-copy">İlk metrik örneği bekleniyor.</p>
+            <button type="button" class="secondary-button action-card-button" id="action-priority-button">Uyarıları aç</button>
           </article>
 
           <article class="panel action-card action-card-thermal">
-            <p class="action-card-label">Thermals &amp; fan</p>
-            <h3 class="action-card-title" id="action-thermal-title">Checking thermal and fan state…</h3>
-            <p class="action-card-copy" id="action-thermal-copy">This card will highlight temperature pressure, mode, and fan write readiness.</p>
-            <button type="button" class="secondary-button action-card-button" id="action-thermal-button">Open fan detail</button>
+            <p class="action-card-label">Sıcaklıklar ve Fan</p>
+            <h3 class="action-card-title" id="action-thermal-title">Termal ve fan durumu kontrol ediliyor…</h3>
+            <p class="action-card-copy" id="action-thermal-copy">Bu kart sıcaklık baskısını, fan modunu ve fan yazma uygunluğunu vurgular.</p>
+            <button type="button" class="secondary-button action-card-button" id="action-thermal-button">Fan detayını aç</button>
           </article>
 
           <article class="panel action-card action-card-storage">
-            <p class="action-card-label">Storage focus</p>
-            <h3 class="action-card-title" id="action-storage-title">Reviewing disk pressure…</h3>
-            <p class="action-card-copy" id="action-storage-copy">Mount usage and disk activity will be summarized here.</p>
-            <button type="button" class="secondary-button action-card-button" id="action-storage-button">Open disks</button>
+            <p class="action-card-label">Depolama Odağı</p>
+            <h3 class="action-card-title" id="action-storage-title">Disk baskısı inceleniyor…</h3>
+            <p class="action-card-copy" id="action-storage-copy">Bağlama noktası kullanımı ve disk aktivitesi burada özetlenecektir.</p>
+            <button type="button" class="secondary-button action-card-button" id="action-storage-button">Diskleri aç</button>
           </article>
 
           <article class="panel action-card action-card-developer">
-            <p class="action-card-label">Developer runtime</p>
-            <h3 class="action-card-title" id="action-developer-title">Checking local services…</h3>
-            <p class="action-card-copy" id="action-developer-copy">Watched ports and developer-facing services will be summarized here.</p>
-            <button type="button" class="secondary-button action-card-button" id="action-developer-button">Open developer status</button>
+            <p class="action-card-label">Geliştirici Çalışma Zamanı</p>
+            <h3 class="action-card-title" id="action-developer-title">Yerel servisler kontrol ediliyor…</h3>
+            <p class="action-card-copy" id="action-developer-copy">İzlenen portlar ve geliştirici odaklı servisler burada özetlenecektir.</p>
+            <button type="button" class="secondary-button action-card-button" id="action-developer-button">Geliştirici durumunu aç</button>
           </article>
 
           <article class="panel action-card action-card-network">
-            <p class="action-card-label">Host &amp; network exposure</p>
-            <h3 class="action-card-title" id="action-network-title">Checking exposure overview…</h3>
-            <p class="action-card-copy" id="action-network-copy">Listener visibility and host-level context will appear here.</p>
-            <button type="button" class="secondary-button action-card-button" id="action-network-button">Open host overview</button>
+            <p class="action-card-label">Sistem ve Ağ Güvenliği</p>
+            <h3 class="action-card-title" id="action-network-title">Açık bağlantılar inceleniyor…</h3>
+            <p class="action-card-copy" id="action-network-copy">Dinlenen soketlerin görünürlüğü ve sistem düzeyindeki maruziyet burada görünecektir.</p>
+            <button type="button" class="secondary-button action-card-button" id="action-network-button">Sistem genel bakışını aç</button>
           </article>
         </div>
       </section>
@@ -182,10 +211,10 @@
       <section class="panel status-panel" data-panel="alerts" aria-labelledby="alerts-heading">
         <div class="panel-header">
           <div>
-            <h2 id="alerts-heading">Alerts &amp; operational notes</h2>
-            <p class="panel-copy">Risk, recovery notes and collection health stay near the top so incident context does not disappear behind detailed telemetry.</p>
+            <h2 id="alerts-heading">Uyarılar ve Operasyonel Notlar</h2>
+            <p class="panel-copy">Risk, kurtarma notları ve veri toplama durumu üst kısımda kalır, böylece olay bağlamı detaylı telemetrinin arkasında kaybolmaz.</p>
           </div>
-          <span id="last-updated" role="status" aria-live="polite">Waiting for first update...</span>
+          <span id="last-updated" role="status" aria-live="polite">İlk güncelleme bekleniyor...</span>
         </div>
         <div class="alerts-layout">
           <ul id="alerts" class="status-list"></ul>
@@ -195,360 +224,340 @@
 
         </section>
 
-        <section class="page-view" data-page-view="controls" aria-label="Controls workspace" hidden>
-      <section class="dashboard-section controls-section" aria-labelledby="controls-heading">
+        <section class="page-view" data-page-view="operations" aria-label="Operations workspace" hidden>
+      <section class="dashboard-section controls-section" aria-labelledby="operations-heading-label">
         <div class="section-heading">
           <div>
-            <p class="section-eyebrow">Control lane</p>
-            <h2 id="controls-heading">Fan control &amp; persisted policy</h2>
+            <p class="section-eyebrow">Kontrol Şeridi</p>
+            <h2 id="operations-heading-label">Fan Kontrolü ve Canlı Telemetri</h2>
           </div>
-          <p class="section-copy">Frequent write actions remain visible, while configuration breadth stays available without competing with live status on first load.</p>
+          <p class="section-copy">Sık yapılan yazma işlemleri ve canlı telemetri tek bir çalışma alanında — fan kontrolü, CPU, bellek, diskler, ağ ve geliştirici teşhisleri.</p>
         </div>
 
         <section class="controls-grid">
           <article class="panel fan-control-panel">
             <div class="panel-header align-start">
               <div>
-                <h2>GPU fan control</h2>
-                <p class="panel-copy" id="fan-status" role="status" aria-live="polite">Loading fan state…</p>
+                <h2>GPU Fan Kontrolü</h2>
+                <p class="panel-copy" id="fan-status" role="status" aria-live="polite">Fan durumu yükleniyor…</p>
               </div>
               <div class="chip">
-                <span class="chip-label">Mode</span>
+                <span class="chip-label">Mod</span>
                 <strong id="fan-mode">-</strong>
               </div>
             </div>
 
             <div class="fan-meta-row">
-              <span class="small-chip" id="fan-profile">Profile: -</span>
-              <span class="small-chip" id="fan-speed-range">Range: -</span>
+              <span class="small-chip" id="fan-profile">Profil: -</span>
+              <span class="small-chip" id="fan-speed-range">Aralık: -</span>
             </div>
 
             <div class="button-row">
-              <button type="button" class="secondary-button" id="fan-curve-btn" data-fan-action="curve">Curve</button>
-              <button type="button" class="secondary-button" data-fan-action="profile" data-fan-profile="silent">Silent</button>
-              <button type="button" class="secondary-button" data-fan-action="profile" data-fan-profile="balanced">Balanced</button>
-              <button type="button" class="secondary-button" data-fan-action="profile" data-fan-profile="performance">Performance</button>
-              <button type="button" class="secondary-button" data-fan-action="profile" data-fan-profile="extreme">Extreme</button>
+              <button type="button" class="secondary-button" id="fan-curve-btn" data-fan-action="curve">Eğri</button>
+              <button type="button" class="secondary-button" data-fan-action="profile" data-fan-profile="silent">Sessiz</button>
+              <button type="button" class="secondary-button" data-fan-action="profile" data-fan-profile="balanced">Dengeli</button>
+              <button type="button" class="secondary-button" data-fan-action="profile" data-fan-profile="performance">Performans</button>
+              <button type="button" class="secondary-button" data-fan-action="profile" data-fan-profile="extreme">Ekstrem</button>
             </div>
 
             <label class="range-control" for="fan-speed-slider">
-              <span>Manual fan speed</span>
+              <span>Manuel Fan Hızı</span>
               <strong id="fan-speed-value">60%</strong>
             </label>
             <input id="fan-speed-slider" type="range" min="35" max="90" step="1" value="60" />
-            <p class="helper-text">Choose a named profile for quick switching, or drag the slider to create a custom manual speed. The backend write happens when you release the slider.</p>
+            <p class="helper-text">Hızlı geçiş için hazır bir profil seçin veya özel manuel hız ayarlamak için sürgüyü kaydırın. Sunucuya yazma işlemi sürgüyü bıraktığınızda gerçekleşir.</p>
             <div class="fan-guidance" id="fan-guidance" hidden></div>
           </article>
 
-          <article class="panel settings-panel collapsible-panel" data-collapsible="settings" data-default-collapsed="true">
+          <article class="panel settings-panel collapsible-panel" style="order:1" data-collapsible="settings" data-default-collapsed="true">
             <div class="panel-header align-start">
               <div>
-                <h2>Persistent settings</h2>
-                <p class="panel-copy">Saved in the local config file and reused by the backend on the next refresh.</p>
+                <h2>Kalıcı Ayarlar</h2>
+                <p class="panel-copy">Yerel yapılandırma dosyasına kaydedilir ve sonraki yenilemede sunucu tarafından kullanılır.</p>
               </div>
-              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="settings-content">Show settings</button>
+              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="settings-content">Ayarları göster</button>
             </div>
 
             <div class="collapsible-content" id="settings-content">
               <div class="form-actions">
-                <button type="button" class="primary-button" id="save-settings-btn">Save settings</button>
+                <button type="button" class="primary-button" id="save-settings-btn">Ayarları kaydet</button>
               </div>
 
               <div class="settings-grid">
                 <label for="refresh-seconds">
-                  <span>Refresh (seconds)</span>
+                  <span>Yenileme (saniye)</span>
                   <input id="refresh-seconds" type="number" min="1" max="30" step="1" />
                 </label>
                 <label for="gpu-temp-warning">
-                  <span>GPU warning</span>
+                  <span>GPU Uyarısı (°C)</span>
                   <input id="gpu-temp-warning" type="number" min="40" max="100" step="1" />
                 </label>
                 <label for="gpu-temp-critical">
-                  <span>GPU critical</span>
+                  <span>GPU Kritik (°C)</span>
                   <input id="gpu-temp-critical" type="number" min="40" max="100" step="1" />
                 </label>
                 <label for="cpu-temp-warning">
-                  <span>CPU warning</span>
+                  <span>CPU Uyarısı (°C)</span>
                   <input id="cpu-temp-warning" type="number" min="40" max="100" step="1" />
                 </label>
                 <label for="memory-warning">
-                  <span>Memory warning</span>
+                  <span>Bellek Uyarısı (%)</span>
                   <input id="memory-warning" type="number" min="40" max="100" step="1" />
                 </label>
                 <label for="disk-warning">
-                  <span>Disk warning</span>
+                  <span>Disk Uyarısı (%)</span>
                   <input id="disk-warning" type="number" min="40" max="100" step="1" />
                 </label>
               </div>
 
               <label class="toggle-row" for="advanced-fan-range">
                 <input id="advanced-fan-range" type="checkbox" />
-                <span>Allow advanced manual fan range (25–100%)</span>
+                <span>Gelişmiş manuel fan aralığına izin ver (%25–100)</span>
               </label>
 
               <div class="widget-settings-section">
-                <h3>Automation &amp; local rules</h3>
+                <h3>Otomasyon ve Yerel Kurallar</h3>
                 <label class="toggle-row" for="automation-fan-curve-self-heal">
                   <input id="automation-fan-curve-self-heal" type="checkbox" />
-                  <span>Enable fan-curve self-heal (curve mode only)</span>
+                  <span>Fan eğrisi otomatik kurtarmayı etkinleştir (yalnızca eğri modunda)</span>
                 </label>
                 <label for="automation-cooldown-seconds" style="margin-top:0.75rem; display:grid; gap:0.45rem;">
-                  <span>Self-heal cooldown (seconds)</span>
+                  <span>Otomatik kurtarma bekleme süresi (saniye)</span>
                   <input id="automation-cooldown-seconds" type="number" min="60" max="86400" step="30" />
                 </label>
               </div>
 
               <div class="widget-settings-section">
-                <h3>Dashboard layout</h3>
+                <h3>Panel Yerleşimi</h3>
                 <div class="widget-layout-selector">
                   <label class="radio-label" for="dashboard-layout-normal">
                     <input id="dashboard-layout-normal" type="radio" name="dashboard-layout" value="normal" checked />
-                    <span>Normal (grid)</span>
+                    <span>Normal (ızgara)</span>
                   </label>
                   <label class="radio-label" for="dashboard-layout-vertical">
                     <input id="dashboard-layout-vertical" type="radio" name="dashboard-layout" value="vertical" />
-                    <span>Vertical (single column)</span>
+                    <span>Dikey (tek sütun)</span>
                   </label>
+                  <p class="section-label" style="margin-top:0.75rem">Görünür Kartlar</p>
+                  <div class="card-toggles" id="dashboard-card-toggles">
+                    <!-- Generated dynamically in app.js -->
+                  </div>
                 </div>
-                <p class="section-label" style="margin-top:0.75rem">Visible cards</p>
-                <div class="card-toggles" id="dashboard-card-toggles">
-                  <label class="toggle-row" for="dashboard-card-summary"><input id="dashboard-card-summary" type="checkbox" data-card="summary" checked /><span>Summary cards</span></label>
-                  <label class="toggle-row" for="dashboard-card-alerts"><input id="dashboard-card-alerts" type="checkbox" data-card="alerts" checked /><span>Alerts &amp; notes</span></label>
-                  <label class="toggle-row" for="dashboard-card-cpu"><input id="dashboard-card-cpu" type="checkbox" data-card="cpu" checked /><span>CPU activity</span></label>
-                  <label class="toggle-row" for="dashboard-card-power"><input id="dashboard-card-power" type="checkbox" data-card="power" checked /><span>Power &amp; CPU Policy</span></label>
-                  <label class="toggle-row" for="dashboard-card-network"><input id="dashboard-card-network" type="checkbox" data-card="network" checked /><span>Network I/O</span></label>
-                  <label class="toggle-row" for="dashboard-card-ping"><input id="dashboard-card-ping" type="checkbox" data-card="ping" checked /><span>Ping monitor</span></label>
-                  <label class="toggle-row" for="dashboard-card-disk-io"><input id="dashboard-card-disk-io" type="checkbox" data-card="disk_io" checked /><span>Disk I/O</span></label>
-                  <label class="toggle-row" for="dashboard-card-developer"><input id="dashboard-card-developer" type="checkbox" data-card="developer" checked /><span>Developer status</span></label>
-                  <label class="toggle-row" for="dashboard-card-heartbeat"><input id="dashboard-card-heartbeat" type="checkbox" data-card="heartbeat" checked /><span>Agent heartbeat</span></label>
-                  <label class="toggle-row" for="dashboard-card-temperatures"><input id="dashboard-card-temperatures" type="checkbox" data-card="temperatures" checked /><span>Temperatures</span></label>
-                  <label class="toggle-row" for="dashboard-card-disks"><input id="dashboard-card-disks" type="checkbox" data-card="disks" checked /><span>Disks</span></label>
-                  <label class="toggle-row" for="dashboard-card-top-processes"><input id="dashboard-card-top-processes" type="checkbox" data-card="top_processes" checked /><span>Top processes</span></label>
-                  <label class="toggle-row" for="dashboard-card-swap-process"><input id="dashboard-card-swap-process" type="checkbox" data-card="swap_process" checked /><span>Swap by process</span></label>
-                  <label class="toggle-row" for="dashboard-card-fans-gpu"><input id="dashboard-card-fans-gpu" type="checkbox" data-card="fans_gpu" checked /><span>Fans &amp; GPU detail</span></label>
-                  <label class="toggle-row" for="dashboard-card-history"><input id="dashboard-card-history" type="checkbox" data-card="history" checked /><span>History &amp; trends</span></label>
-                  <label class="toggle-row" for="dashboard-card-audit-log"><input id="dashboard-card-audit-log" type="checkbox" data-card="audit_log" checked /><span>Action audit log</span></label>
-                  <label class="toggle-row" for="dashboard-card-automation"><input id="dashboard-card-automation" type="checkbox" data-card="automation" checked /><span>Automation &amp; local rules</span></label>
-                  <label class="toggle-row" for="dashboard-card-diagnostics"><input id="dashboard-card-diagnostics" type="checkbox" data-card="diagnostics" checked /><span>Diagnostics &amp; doctor</span></label>
-                  <label class="toggle-row" for="dashboard-card-host-overview"><input id="dashboard-card-host-overview" type="checkbox" data-card="host_overview" checked /><span>Host Overview</span></label>
-                  <label class="toggle-row" for="dashboard-card-phase2-alerts"><input id="dashboard-card-phase2-alerts" type="checkbox" data-card="phase2_alerts" checked /><span>Active Alerts (Phase 2)</span></label>
-                  <label class="toggle-row" for="dashboard-card-doctor-panel"><input id="dashboard-card-doctor-panel" type="checkbox" data-card="doctor_panel" checked /><span>Doctor &amp; Diagnostics</span></label>
-                  <label class="toggle-row" for="dashboard-card-capability-matrix"><input id="dashboard-card-capability-matrix" type="checkbox" data-card="capability_matrix" checked /><span>Capability Matrix</span></label>
-                  <label class="toggle-row" for="dashboard-card-exposure-risk"><input id="dashboard-card-exposure-risk" type="checkbox" data-card="exposure_risk" checked /><span>Host Exposure Risk Labels</span></label>
-                  <label class="toggle-row" for="dashboard-card-audit-log-status"><input id="dashboard-card-audit-log-status" type="checkbox" data-card="audit_log_status" checked /><span>Audit Log Status</span></label>
-                  <label class="toggle-row" for="dashboard-card-alert-history"><input id="dashboard-card-alert-history" type="checkbox" data-card="alert_history" checked /><span>Alert History</span></label>
-                  <label class="toggle-row" for="dashboard-card-events"><input id="dashboard-card-events" type="checkbox" data-card="events" checked /><span>Recent Events</span></label>
-                  <label class="toggle-row" for="dashboard-card-history-storage-status"><input id="dashboard-card-history-storage-status" type="checkbox" data-card="history_storage_status" checked /><span>History Storage Status</span></label>
-                  <label class="toggle-row" for="dashboard-card-audit-rotation-status"><input id="dashboard-card-audit-rotation-status" type="checkbox" data-card="audit_rotation_status" checked /><span>Audit Rotation Status</span></label>
+
+                <div class="widget-settings-section">
+                  <h3>Widget Yerleşimi</h3>
+                  <div class="widget-layout-selector">
+                    <label class="radio-label" for="widget-layout-normal">
+                      <input id="widget-layout-normal" type="radio" name="widget-layout" value="normal" checked />
+                      <span>Normal widget</span>
+                    </label>
+                    <label class="radio-label" for="widget-layout-vertical">
+                      <input id="widget-layout-vertical" type="radio" name="widget-layout" value="vertical" />
+                      <span>Dikey widget</span>
+                    </label>
+                  </div>
+                  <p class="section-label" style="margin-top:0.75rem">Görünür Widget Blokları</p>
+                  <div class="card-toggles" id="widget-card-toggles">
+                    <!-- Generated dynamically in app.js -->
+                  </div>
                 </div>
               </div>
 
-              <div class="widget-settings-section">
-                <h3>Widget layout</h3>
-                <div class="widget-layout-selector">
-                  <label class="radio-label" for="widget-layout-normal">
-                    <input id="widget-layout-normal" type="radio" name="widget-layout" value="normal" checked />
-                    <span>Normal widget</span>
-                  </label>
-                  <label class="radio-label" for="widget-layout-vertical">
-                    <input id="widget-layout-vertical" type="radio" name="widget-layout" value="vertical" />
-                    <span>Vertical widget</span>
-                  </label>
-                </div>
-                <p class="section-label" style="margin-top:0.75rem">Visible widget blocks</p>
-                <div class="card-toggles" id="widget-card-toggles">
-                  <label class="toggle-row" for="widget-card-summary"><input id="widget-card-summary" type="checkbox" data-card="summary" checked /><span>Summary</span></label>
-                  <label class="toggle-row" for="widget-card-cpu"><input id="widget-card-cpu" type="checkbox" data-card="cpu" checked /><span>CPU tile</span></label>
-                  <label class="toggle-row" for="widget-card-memory"><input id="widget-card-memory" type="checkbox" data-card="memory" checked /><span>Memory tile</span></label>
-                  <label class="toggle-row" for="widget-card-gpu"><input id="widget-card-gpu" type="checkbox" data-card="gpu" checked /><span>GPU tile</span></label>
-                  <label class="toggle-row" for="widget-card-disk"><input id="widget-card-disk" type="checkbox" data-card="disk" checked /><span>Disk tile</span></label>
-                  <label class="toggle-row" for="widget-card-fan-control"><input id="widget-card-fan-control" type="checkbox" data-card="fan_control" checked /><span>Fan control</span></label>
-                  <label class="toggle-row" for="widget-card-status"><input id="widget-card-status" type="checkbox" data-card="status" checked /><span>Status bar</span></label>
-                </div>
-              </div>
-
-              <p class="helper-text" id="settings-save-status" role="status" aria-live="polite">Config path: waiting for backend…</p>
-              <p class="helper-text">Developer watched ports are stored in `developer.watchedPorts` inside the local config file.</p>
+              <p class="helper-text" id="settings-save-status" role="status" aria-live="polite">Yapılandırma yolu: sunucu bekleniyor…</p>
+              <p class="helper-text">Geliştirici tarafından izlenen portlar, yerel yapılandırma dosyasındaki 'developer.watchedPorts' içinde saklanır.</p>
             </div>
           </article>
         </section>
       </section>
-
-        </section>
-
-        <section class="page-view" data-page-view="monitoring" aria-label="Monitoring workspace" hidden>
       <section class="dashboard-section" aria-labelledby="monitoring-heading">
         <div class="section-heading">
           <div>
-            <p class="section-eyebrow">Live telemetry</p>
-            <h2 id="monitoring-heading">Operational monitoring grid</h2>
+            <p class="section-eyebrow">Canlı Telemetri</p>
+            <h2 id="monitoring-heading">Operasyonel İzleme Ekranı</h2>
           </div>
-          <p class="section-copy">High-frequency metrics stay open by default, grouped into a cleaner grid so CPU, power, disks, processes and network can be scanned without visual fatigue.</p>
+          <p class="section-copy">Yüksek frekanslı metrikler varsayılan olarak açık kalır; CPU, güç, diskler, işlemler ve ağ görsel yorgunluk olmadan taranabilecek şekilde temiz bir ızgarada gruplandırılmıştır.</p>
         </div>
 
         <section class="dashboard-grid dashboard-grid-monitoring">
           <article class="panel" data-panel="cpu">
             <div class="panel-header">
-              <h2>CPU activity</h2>
+              <h2>CPU Aktivitesi</h2>
             </div>
             <div class="stack-block">
               <div>
-                <p class="section-label">Total usage</p>
-                <div class="progress-track large" id="cpu-total-progress-track" role="progressbar" aria-label="Total CPU activity" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <p class="section-label">Toplam Kullanım</p>
+                <div class="progress-track large" id="cpu-total-progress-track" role="progressbar" aria-label="Toplam CPU Aktivitesi" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
                   <div class="progress-fill" id="cpu-total-progress" aria-hidden="true"></div>
                 </div>
-                <p class="resource-meta" id="cpu-total-text">Waiting for sample…</p>
+                <p class="resource-meta" id="cpu-total-text">Örnek bekleniyor…</p>
               </div>
               <div>
-                <p class="section-label">Per-core</p>
+                <p class="section-label">Çekirdek Başına</p>
                 <div class="core-grid" id="cpu-core-grid"></div>
               </div>
               <div>
                 <div class="panel-header compact-header">
                   <div>
-                    <p class="section-label">Thermal detail</p>
-                    <p class="resource-meta" id="cpu-thermal-summary">Waiting for sensor data…</p>
+                    <p class="section-label">Sıcaklık Detayı</p>
+                    <p class="resource-meta" id="cpu-thermal-summary">Sensör verisi bekleniyor…</p>
                   </div>
-                  <span class="small-chip" id="cpu-package-temp">Package: -</span>
+                  <span class="small-chip" id="cpu-package-temp">Soket: -</span>
                 </div>
                 <div class="core-grid thermal-grid" id="cpu-thermal-core-grid"></div>
               </div>
             </div>
           </article>
 
-          <article class="panel" data-panel="power">
+          <article class="panel collapsible-panel" data-panel="power" data-collapsible="power" data-default-collapsed="true">
             <div class="panel-header">
-              <h2>Power &amp; CPU Policy</h2>
+              <h2>Güç ve CPU Politikası</h2>
+              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="power-content">Detayları göster</button>
             </div>
-            <div class="split-column">
-              <div>
-                <h3>Power sources</h3>
-                <div class="diag-meta" id="power-summary-meta"></div>
-                <div class="table-wrapper compact">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th scope="col">Source</th>
-                        <th scope="col">Status</th>
-                        <th scope="col">Capacity</th>
-                        <th scope="col">Power</th>
-                      </tr>
-                    </thead>
-                    <tbody id="power-source-rows"></tbody>
-                  </table>
+            <div class="collapsible-content" id="power-content">
+              <div class="split-column">
+                <div>
+                  <h3>Güç Kaynakları</h3>
+                  <div class="diag-meta" id="power-summary-meta"></div>
+                  <div class="table-wrapper compact">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th scope="col">Kaynak</th>
+                          <th scope="col">Durum</th>
+                          <th scope="col">Kapasite</th>
+                          <th scope="col">Güç</th>
+                        </tr>
+                      </thead>
+                      <tbody id="power-source-rows"></tbody>
+                    </table>
+                  </div>
+                </div>
+                <div>
+                  <h3>CPU Politikası</h3>
+                  <div class="diag-meta" id="cpu-policy-meta"></div>
                 </div>
               </div>
-              <div>
-                <h3>CPU policy</h3>
-                <div class="diag-meta" id="cpu-policy-meta"></div>
+            </div>
+          </article>
+
+          <article class="panel collapsible-panel" data-panel="network" data-collapsible="network" data-default-collapsed="true">
+            <div class="panel-header">
+              <h2>Ağ Giriş/Çıkış (I/O)</h2>
+              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="network-content">Detayları göster</button>
+            </div>
+            <div class="collapsible-content" id="network-content">
+              <div class="table-wrapper">
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">Arayüz</th>
+                      <th scope="col">Tür</th>
+                      <th scope="col">İndirme</th>
+                      <th scope="col">Yükleme</th>
+                    </tr>
+                  </thead>
+                  <tbody id="network-rows"></tbody>
+                </table>
               </div>
             </div>
           </article>
 
-          <article class="panel" data-panel="network">
-            <div class="panel-header">
-              <h2>Network I/O</h2>
-            </div>
-            <div class="table-wrapper">
-              <table>
-                <thead>
-                  <tr>
-                    <th scope="col">Interface</th>
-                    <th scope="col">Type</th>
-                    <th scope="col">Download</th>
-                    <th scope="col">Upload</th>
-                  </tr>
-                </thead>
-                <tbody id="network-rows"></tbody>
-              </table>
-            </div>
-          </article>
-
-          <article class="panel" data-panel="ping">
+          <article class="panel collapsible-panel" data-panel="ping" data-collapsible="ping" data-default-collapsed="true">
             <div class="panel-header">
               <div>
-                <h2>Ping Monitor</h2>
-                <p class="panel-copy" id="ping-summary">Waiting for cached probes…</p>
+                <h2>Ping İzleyici</h2>
+                <p class="panel-copy" id="ping-summary">Önbelleğe alınmış testler bekleniyor…</p>
               </div>
-              <span class="small-chip" id="ping-cache-meta">Cache: -</span>
+              <div class="panel-actions" style="align-items: center;">
+                <span class="small-chip" id="ping-cache-meta">Önbellek: -</span>
+                <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="ping-content">Detayları göster</button>
+              </div>
             </div>
-            <div class="table-wrapper compact">
-              <table>
-                <thead>
-                  <tr>
-                    <th scope="col">Label</th>
-                    <th scope="col">Host</th>
-                    <th scope="col">Status</th>
-                    <th scope="col">Detail</th>
-                  </tr>
-                </thead>
-                <tbody id="ping-rows"></tbody>
-              </table>
-            </div>
-          </article>
-
-          <article class="panel" data-panel="disk_io">
-            <div class="panel-header">
-              <h2>Disk I/O</h2>
-            </div>
-            <div class="table-wrapper">
-              <table>
-                <thead>
-                  <tr>
-                    <th scope="col">Disk</th>
-                    <th scope="col">Model</th>
-                    <th scope="col">Read</th>
-                    <th scope="col">Write</th>
-                    <th scope="col">Busy</th>
-                  </tr>
-                </thead>
-                <tbody id="disk-io-rows"></tbody>
-              </table>
+            <div class="collapsible-content" id="ping-content">
+              <div class="table-wrapper compact">
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">Etiket</th>
+                      <th scope="col">Sunucu/IP</th>
+                      <th scope="col">Durum</th>
+                      <th scope="col">Detay</th>
+                    </tr>
+                  </thead>
+                  <tbody id="ping-rows"></tbody>
+                </table>
+              </div>
             </div>
           </article>
 
-          <article class="panel" data-panel="temperatures">
+          <article class="panel collapsible-panel" data-panel="disk_io" data-collapsible="disk_io" data-default-collapsed="true">
             <div class="panel-header">
-              <h2>Temperatures</h2>
+              <h2>Disk Giriş/Çıkış (I/O)</h2>
+              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="disk-io-content">Detayları göster</button>
             </div>
-            <div class="table-wrapper">
-              <table>
-                <thead>
-                  <tr>
-                    <th scope="col">Category</th>
-                    <th scope="col">Label</th>
-                    <th scope="col">Chip</th>
-                    <th scope="col">Value</th>
-                  </tr>
-                </thead>
-                <tbody id="temperature-rows"></tbody>
-              </table>
+            <div class="collapsible-content" id="disk-io-content">
+              <div class="table-wrapper">
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">Disk</th>
+                      <th scope="col">Model</th>
+                      <th scope="col">Okuma</th>
+                      <th scope="col">Yazma</th>
+                      <th scope="col">Meşgul</th>
+                    </tr>
+                  </thead>
+                  <tbody id="disk-io-rows"></tbody>
+                </table>
+              </div>
+            </div>
+          </article>
+
+          <article class="panel collapsible-panel" data-panel="temperatures" data-collapsible="temperatures" data-default-collapsed="true">
+            <div class="panel-header">
+              <h2>Sıcaklıklar</h2>
+              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="temperatures-content">Detayları göster</button>
+            </div>
+            <div class="collapsible-content" id="temperatures-content">
+              <div class="table-wrapper">
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">Kategori</th>
+                      <th scope="col">Etiket</th>
+                      <th scope="col">Çip</th>
+                      <th scope="col">Değer</th>
+                    </tr>
+                  </thead>
+                  <tbody id="temperature-rows"></tbody>
+                </table>
+              </div>
             </div>
           </article>
 
           <article class="panel" data-panel="disks">
             <div class="panel-header">
-              <h2>Disks</h2>
+              <h2>Diskler</h2>
             </div>
             <div id="disk-cards" class="disk-grid"></div>
           </article>
 
           <article class="panel" data-panel="top_processes">
             <div class="panel-header">
-              <h2>Top processes</h2>
+              <h2>En Çok Kaynak Tüketen İşlemler</h2>
             </div>
             <div class="table-wrapper">
               <table>
                 <thead>
                   <tr>
                     <th scope="col">PID</th>
-                    <th scope="col">Command</th>
+                    <th scope="col">Komut</th>
                     <th scope="col">CPU</th>
                     <th scope="col">RAM</th>
                     <th scope="col">Swap</th>
                     <th scope="col">VRAM</th>
                     <th scope="col">RAM %</th>
-                    <th scope="col">Inspect</th>
+                    <th scope="col">İncele</th>
                   </tr>
                 </thead>
                 <tbody id="process-rows"></tbody>
@@ -557,45 +566,30 @@
             <div class="process-detail-panel">
               <div class="panel-header compact-header align-start">
                 <div>
-                  <h3>Process inspection &amp; safe intervention</h3>
-                  <p class="panel-copy" id="process-detail-status" role="status" aria-live="polite">Select a PID from the table to inspect ownership, command line and safe-action eligibility.</p>
+                  <h3>İşlem İnceleme ve Güvenli Müdahale</h3>
+                  <p class="panel-copy" id="process-detail-status" role="status" aria-live="polite">İşlem sahipliğini, komut satırını ve güvenli işlem uygunluğunu incelemek için tablodan bir PID seçin.</p>
                 </div>
-                <button type="button" class="secondary-button" id="process-safe-action-btn" disabled>Lower priority (+5 nice)</button>
+                <button type="button" class="secondary-button" id="process-safe-action-btn" disabled>Önceliği Düşür (+5 nice)</button>
               </div>
-              <p class="helper-text">Local-only safe action. The dashboard can only lower priority by increasing nice, and only for allowed user-owned processes. Protected or system processes stay blocked.</p>
+              <p class="helper-text">Yalnızca yerel güvenli işlem. Panel, yalnızca izin verilen kullanıcıya ait işlemler için nice değerini artırarak önceliği düşürebilir. Korumalı veya sistem işlemleri engelli kalır.</p>
               <div class="diag-meta" id="process-detail-meta"></div>
               <div class="process-detail-blocks">
                 <div>
-                  <p class="section-label">Command line</p>
-                  <pre class="detail-pre" id="process-detail-command" tabindex="0" aria-label="Selected process command line">No process selected.</pre>
+                  <p class="section-label">Komut satırı</p>
+                  <pre class="detail-pre" id="process-detail-command" tabindex="0" aria-label="Seçilen işlemin komut satırı">Seçili işlem yok.</pre>
                 </div>
                 <div>
-                  <p class="section-label">Paths</p>
-                  <pre class="detail-pre" id="process-detail-paths" tabindex="0" aria-label="Selected process paths">No process selected.</pre>
+                  <p class="section-label">Yollar</p>
+                  <pre class="detail-pre" id="process-detail-paths" tabindex="0" aria-label="Seçilen işlemin yolları">Seçili işlem yok.</pre>
                 </div>
               </div>
             </div>
           </article>
-        </section>
-      </section>
 
-        </section>
-
-        <section class="page-view" data-page-view="advanced" aria-label="Deep dive workspace" hidden>
-      <section class="dashboard-section advanced-section" aria-labelledby="advanced-heading">
-        <div class="section-heading">
-          <div>
-            <p class="section-eyebrow">Deep context</p>
-            <h2 id="advanced-heading">History, diagnostics &amp; specialist views</h2>
-          </div>
-          <p class="section-copy">Lower-frequency and specialist panels stay available, but start collapsed when they add density rather than immediate decision value.</p>
-        </div>
-
-        <section class="dashboard-grid dashboard-grid-advanced">
           <article class="panel collapsible-panel" data-panel="swap_process" data-collapsible="swap_process" data-default-collapsed="true">
             <div class="panel-header">
-              <h2>Swap by process</h2>
-              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="swap-process-content">Show details</button>
+              <h2>İşlem Başına Swap</h2>
+              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="swap-process-content">Detayları göster</button>
             </div>
             <div class="collapsible-content" id="swap-process-content">
               <div class="table-wrapper compact">
@@ -603,7 +597,7 @@
                   <thead>
                     <tr>
                       <th scope="col">PID</th>
-                      <th scope="col">Command</th>
+                      <th scope="col">Komut</th>
                       <th scope="col">Swap</th>
                       <th scope="col">RAM</th>
                     </tr>
@@ -614,61 +608,79 @@
             </div>
           </article>
 
-          <article class="panel" data-panel="fans_gpu">
+          <article class="panel collapsible-panel" data-panel="fans_gpu" data-collapsible="fans_gpu" data-default-collapsed="true">
             <div class="panel-header">
-              <h2>Fans &amp; GPU detail</h2>
+              <h2>Fanlar ve GPU Detayı</h2>
+              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="fans-gpu-content">Detayları göster</button>
             </div>
-            <div class="split-column">
-              <div>
-                <h3>Fans</h3>
-                <div class="table-wrapper compact">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th scope="col">Label</th>
-                        <th scope="col">Chip</th>
-                        <th scope="col">RPM</th>
-                      </tr>
-                    </thead>
-                    <tbody id="fan-rows"></tbody>
-                  </table>
+            <div class="collapsible-content" id="fans-gpu-content">
+              <div class="split-column">
+                <div>
+                  <h3>Fanlar</h3>
+                  <div class="table-wrapper compact">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th scope="col">Etiket</th>
+                          <th scope="col">Çip</th>
+                          <th scope="col">RPM</th>
+                        </tr>
+                      </thead>
+                      <tbody id="fan-rows"></tbody>
+                    </table>
+                  </div>
                 </div>
-              </div>
-              <div>
-                <h3>GPUs</h3>
-                <div id="gpu-cards" class="gpu-grid"></div>
-              </div>
-              <div>
-                <h3>GPU VRAM by process</h3>
-                <div class="table-wrapper compact">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th scope="col">GPU</th>
-                        <th scope="col">PID</th>
-                        <th scope="col">Process</th>
-                        <th scope="col">VRAM</th>
-                      </tr>
-                    </thead>
-                    <tbody id="gpu-process-rows"></tbody>
-                  </table>
+                <div>
+                  <h3>GPU'lar</h3>
+                  <div id="gpu-cards" class="gpu-grid"></div>
+                </div>
+                <div>
+                  <h3>İşlem Başına GPU VRAM</h3>
+                  <div class="table-wrapper compact">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th scope="col">GPU</th>
+                          <th scope="col">PID</th>
+                          <th scope="col">İşlem</th>
+                          <th scope="col">VRAM</th>
+                        </tr>
+                      </thead>
+                      <tbody id="gpu-process-rows"></tbody>
+                    </table>
+                  </div>
                 </div>
               </div>
             </div>
           </article>
+        </section>
+      </section>
 
+        </section>
+
+        <section class="page-view" data-page-view="history" aria-label="History workspace" hidden>
+      <section class="dashboard-section advanced-section" aria-labelledby="history-heading-label">
+        <div class="section-heading">
+          <div>
+            <p class="section-eyebrow">Günlükler ve Dışa Aktarma</p>
+            <h2 id="history-heading-label">Geçmiş, Trendler ve Denetim Günlüğü</h2>
+          </div>
+          <p class="section-copy">Geçmiş örnekleri, depolama durumu, dışa aktarma araçları, denetim gezgini ve olay zaman çizelgesi — hepsi tek bir çalışma alanında.</p>
+        </div>
+
+        <section class="dashboard-grid dashboard-grid-history">
           <article class="panel audit-panel collapsible-panel" data-panel="history" data-collapsible="history" data-default-collapsed="true">
             <div class="panel-header">
-              <h2>History &amp; Trends</h2>
+              <h2>Geçmiş ve Trendler</h2>
               <div class="panel-actions">
-                <span id="history-status">Waiting for history...</span>
-                <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="history-content">Show history</button>
+                <span id="history-status">Geçmiş verileri bekleniyor...</span>
+                <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="history-content">Geçmişi göster</button>
               </div>
             </div>
             <div class="collapsible-content" id="history-content">
               <div id="history-cards" class="history-grid"></div>
               <div class="history-events">
-                <h3>Recent fan events</h3>
+                <h3>Son Fan Olayları</h3>
                 <ul id="fan-history-events" class="audit-list compact-list"></ul>
               </div>
             </div>
@@ -676,8 +688,8 @@
 
           <article class="panel audit-panel collapsible-panel" data-panel="audit_log" data-collapsible="audit_log" data-default-collapsed="true">
             <div class="panel-header">
-              <h2>Action audit log</h2>
-              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="audit-log-content">Show log</button>
+              <h2>İşlem Denetim Günlüğü</h2>
+              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="audit-log-content">Günlüğü göster</button>
             </div>
             <div class="collapsible-content" id="audit-log-content">
               <ul id="audit-log" class="audit-list"></ul>
@@ -687,10 +699,10 @@
           <article class="panel collapsible-panel" data-panel="automation" data-collapsible="automation" data-default-collapsed="true">
             <div class="panel-header">
               <div>
-                <h2>Automation &amp; Local Rules</h2>
-                <p class="panel-copy" id="automation-summary">Loading automation status…</p>
+                <h2>Otomasyon ve Yerel Kurallar</h2>
+                <p class="panel-copy" id="automation-summary">Otomasyon durumu yükleniyor…</p>
               </div>
-              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="automation-content">Show rules</button>
+              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="automation-content">Kuralları göster</button>
             </div>
             <div class="collapsible-content" id="automation-content">
               <div class="diag-meta" id="automation-rule-meta"></div>
@@ -700,33 +712,33 @@
           <article class="panel collapsible-panel" data-panel="diagnostics" data-collapsible="diagnostics" data-default-collapsed="true">
             <div class="panel-header">
               <div>
-                <h2>Diagnostics &amp; Doctor</h2>
-                <p class="panel-copy" id="diagnostics-timestamp">Loading diagnostics…</p>
+                <h2>Teşhis ve Sistem Hekimi</h2>
+                <p class="panel-copy" id="diagnostics-timestamp">Teşhisler yükleniyor…</p>
               </div>
               <div class="panel-actions">
                 <div class="chip">
-                  <span class="chip-label">Health</span>
+                  <span class="chip-label">Sağlık</span>
                   <strong id="diagnostics-health">-</strong>
                 </div>
-                <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="diagnostics-content">Show diagnostics</button>
+                <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="diagnostics-content">Teşhisleri göster</button>
               </div>
             </div>
 
             <div class="collapsible-content" id="diagnostics-content">
               <div class="split-column diagnostics-grid">
                 <div>
-                  <h3>Endpoint &amp; Network</h3>
+                  <h3>Uç Noktalar ve Ağ</h3>
                   <div class="diag-meta" id="diagnostics-health-meta"></div>
                 </div>
                 <div>
-                  <h3>Command Availability</h3>
+                  <h3>Komut Kullanılabilirliği</h3>
                   <div class="table-wrapper compact">
                     <table>
                       <thead>
                         <tr>
-                          <th scope="col">Command</th>
-                          <th scope="col">Status</th>
-                          <th scope="col">Path</th>
+                          <th scope="col">Komut</th>
+                          <th scope="col">Durum</th>
+                          <th scope="col">Yol</th>
                         </tr>
                       </thead>
                       <tbody id="diagnostics-command-rows"></tbody>
@@ -734,32 +746,32 @@
                   </div>
                 </div>
                 <div>
-                  <h3>Config State</h3>
+                  <h3>Yapılandırma Durumu</h3>
                   <div class="diag-meta" id="diagnostics-config-meta"></div>
                 </div>
                 <div>
-                  <h3>Fan Control State</h3>
+                  <h3>Fan Kontrol Durumu</h3>
                   <div class="diag-meta" id="diagnostics-fan-meta"></div>
                 </div>
               </div>
 
               <div class="diagnostics-section">
-                <h3>Recent Runtime Alerts</h3>
+                <h3>Son Çalışma Zamanı Uyarıları</h3>
                 <ul id="diagnostics-runtime-alerts" class="audit-list compact-list"></ul>
               </div>
 
               <div class="diagnostics-section">
-                <h3>Recent Alert History</h3>
+                <h3>Son Uyarı Geçmişi</h3>
                 <ul id="diagnostics-alert-history" class="audit-list compact-list"></ul>
               </div>
 
               <div class="diagnostics-section">
-                <h3>Recent Audit Entries</h3>
+                <h3>Son Denetim Kayıtları</h3>
                 <ul id="diagnostics-audit-entries" class="audit-list compact-list"></ul>
               </div>
 
               <div class="diagnostics-section">
-                <h3>Service Log Excerpts</h3>
+                <h3>Servis Günlüğü Kesitleri</h3>
                 <div id="diagnostics-service-logs"></div>
               </div>
             </div>
@@ -768,23 +780,23 @@
           <article class="panel collapsible-panel" data-panel="developer" data-collapsible="developer" data-default-collapsed="true">
             <div class="panel-header">
               <div>
-                <h2>Developer Status</h2>
-                <p class="panel-copy" id="developer-status-summary">Watching local services and ports…</p>
+                <h2>Geliştirici Durumu</h2>
+                <p class="panel-copy" id="developer-status-summary">Yerel servisler ve portlar izleniyor…</p>
               </div>
-              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="developer-content">Show developer status</button>
+              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="developer-content">Geliştirici durumunu göster</button>
             </div>
             <div class="collapsible-content" id="developer-content">
               <div class="split-column developer-grid">
                 <div>
-                  <h3>Watched ports</h3>
+                  <h3>İzlenen Portlar</h3>
                   <div class="table-wrapper compact">
                     <table>
                       <thead>
                         <tr>
-                          <th scope="col">Label</th>
-                          <th scope="col">Target</th>
-                          <th scope="col">Status</th>
-                          <th scope="col">Detail</th>
+                          <th scope="col">Etiket</th>
+                          <th scope="col">Hedef</th>
+                          <th scope="col">Durum</th>
+                          <th scope="col">Detay</th>
                         </tr>
                       </thead>
                       <tbody id="developer-port-rows"></tbody>
@@ -792,16 +804,16 @@
                   </div>
                 </div>
                 <div>
-                  <h3>Local services</h3>
+                  <h3>Yerel Servisler</h3>
                   <div class="table-wrapper compact">
                     <table>
                       <thead>
                         <tr>
-                          <th scope="col">Service</th>
-                          <th scope="col">Status</th>
-                          <th scope="col">Scope</th>
-                          <th scope="col">Detail</th>
-                          <th scope="col">Actions</th>
+                          <th scope="col">Servis</th>
+                          <th scope="col">Durum</th>
+                          <th scope="col">Kapsam</th>
+                          <th scope="col">Detay</th>
+                          <th scope="col">Eylemler</th>
                         </tr>
                       </thead>
                       <tbody id="developer-service-rows"></tbody>
@@ -809,16 +821,16 @@
                   </div>
                 </div>
                 <div>
-                  <h3>Active Containers (Docker)</h3>
+                  <h3>Aktif Konteynerlar (Docker)</h3>
                   <div class="table-wrapper compact">
                     <table>
                       <thead>
                         <tr>
-                          <th scope="col">Container</th>
-                          <th scope="col">Status</th>
-                          <th scope="col">CPU%</th>
-                          <th scope="col">Memory</th>
-                          <th scope="col">Mem%</th>
+                          <th scope="col">Konteyner</th>
+                          <th scope="col">Durum</th>
+                          <th scope="col">CPU %</th>
+                          <th scope="col">Bellek</th>
+                          <th scope="col">Bellek %</th>
                         </tr>
                       </thead>
                       <tbody id="developer-container-rows"></tbody>
@@ -832,34 +844,34 @@
           <article class="panel collapsible-panel" data-panel="host_overview" data-collapsible="host_overview" data-default-collapsed="true">
             <div class="panel-header">
               <div>
-                <h2>Host Overview &amp; Network Exposure</h2>
-                <p class="panel-copy" id="host-overview-status">Loading host overview…</p>
+                <h2>Sistem Genel Bakışı ve Ağ Maruziyeti</h2>
+                <p class="panel-copy" id="host-overview-status">Sistem genel bakışı yükleniyor…</p>
               </div>
-              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="host-overview-content">Show details</button>
+              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="host-overview-content">Detayları göster</button>
             </div>
             <div class="collapsible-content" id="host-overview-content">
               <div class="split-column diagnostics-grid">
                 <div>
-                  <h3>Identity</h3>
+                  <h3>Kimlik</h3>
                   <div class="diag-meta" id="host-identity-meta"></div>
                 </div>
                 <div>
-                  <h3>Firewall</h3>
+                  <h3>Güvenlik Duvarı (Firewall)</h3>
                   <div class="diag-meta" id="host-firewall-meta"></div>
                 </div>
               </div>
 
               <div class="split-column developer-grid">
                 <div>
-                  <h3>Listening sockets</h3>
+                  <h3>Dinlenen Soketler</h3>
                   <div class="table-wrapper compact">
                     <table>
                       <thead>
                         <tr>
-                          <th scope="col">Proto</th>
-                          <th scope="col">Bind</th>
-                          <th scope="col">Exposure</th>
-                          <th scope="col">Process</th>
+                          <th scope="col">Protokol</th>
+                          <th scope="col">Adres</th>
+                          <th scope="col">Güvenlik Risk</th>
+                          <th scope="col">İşlem</th>
                         </tr>
                       </thead>
                       <tbody id="host-listener-rows"></tbody>
@@ -867,15 +879,15 @@
                   </div>
                 </div>
                 <div>
-                  <h3>Active connections</h3>
+                  <h3>Aktif Bağlantılar</h3>
                   <div class="table-wrapper compact">
                     <table>
                       <thead>
                         <tr>
-                          <th scope="col">Process</th>
-                          <th scope="col">Local</th>
-                          <th scope="col">Remote</th>
-                          <th scope="col">State</th>
+                          <th scope="col">İşlem</th>
+                          <th scope="col">Yerel</th>
+                          <th scope="col">Uzak</th>
+                          <th scope="col">Durum</th>
                         </tr>
                       </thead>
                       <tbody id="host-connection-rows"></tbody>
@@ -885,7 +897,7 @@
               </div>
 
               <div class="diagnostics-section">
-                <h3>Collector notes</h3>
+                <h3>Toplayıcı Notları</h3>
                 <ul id="host-overview-notes" class="audit-list compact-list"></ul>
               </div>
             </div>
@@ -894,21 +906,21 @@
           <article class="panel collapsible-panel" data-panel="heartbeat" data-collapsible="heartbeat" data-default-collapsed="true">
             <div class="panel-header">
               <div>
-                <h2>Agent Heartbeat</h2>
-                <p class="panel-copy" id="heartbeat-summary">No local heartbeats received yet.</p>
+                <h2>Ajan Yaşam Sinyali (Heartbeat)</h2>
+                <p class="panel-copy" id="heartbeat-summary">Henüz yerel yaşam sinyali alınmadı.</p>
               </div>
-              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="heartbeat-content">Show heartbeat</button>
+              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="heartbeat-content">Yaşam sinyallerini göster</button>
             </div>
             <div class="collapsible-content" id="heartbeat-content">
               <div class="table-wrapper compact">
                 <table>
                   <thead>
                     <tr>
-                      <th scope="col">Source</th>
-                      <th scope="col">Status</th>
-                      <th scope="col">Last seen</th>
+                      <th scope="col">Kaynak</th>
+                      <th scope="col">Durum</th>
+                      <th scope="col">Son Görülme</th>
                       <th scope="col">TTL</th>
-                      <th scope="col">Message</th>
+                      <th scope="col">Mesaj</th>
                     </tr>
                   </thead>
                   <tbody id="heartbeat-rows"></tbody>
@@ -921,10 +933,10 @@
           <article class="panel collapsible-panel" data-panel="phase2_alerts" data-collapsible="phase2_alerts" data-default-collapsed="true">
             <div class="panel-header">
               <div>
-                <h2>Active Alerts</h2>
-                <p class="panel-copy" id="phase2-alerts-summary">No active phase 2 alerts.</p>
+                <h2>Aktif Uyarılar</h2>
+                <p class="panel-copy" id="phase2-alerts-summary">Aktif uyarı bulunmuyor.</p>
               </div>
-              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="phase2-alerts-content">Show alerts</button>
+              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="phase2-alerts-content">Uyarıları göster</button>
             </div>
             <div class="collapsible-content" id="phase2-alerts-content">
               <div class="diagnostics-section">
@@ -936,22 +948,22 @@
           <article class="panel collapsible-panel" data-panel="doctor_panel" data-collapsible="doctor_panel" data-default-collapsed="true">
             <div class="panel-header">
               <div>
-                <h2>Doctor &amp; Diagnostics</h2>
-                <p class="panel-copy" id="doctor-panel-summary">Doctor diagnostics overview.</p>
+                <h2>Sistem Hekimi ve Teşhisler</h2>
+                <p class="panel-copy" id="doctor-panel-summary">Sistem hekimi teşhis özeti.</p>
               </div>
-              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="doctor-panel-content">Show doctor</button>
+              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="doctor-panel-content">Hekimi göster</button>
             </div>
             <div class="collapsible-content" id="doctor-panel-content">
               <div class="split-column diagnostics-grid">
                 <div>
-                  <h3>Command Availability</h3>
+                  <h3>Komut Kullanılabilirliği</h3>
                   <div class="table-wrapper compact">
                     <table>
                       <thead>
                         <tr>
-                          <th scope="col">Command</th>
-                          <th scope="col">Status</th>
-                          <th scope="col">Path</th>
+                          <th scope="col">Komut</th>
+                          <th scope="col">Durum</th>
+                          <th scope="col">Yol</th>
                         </tr>
                       </thead>
                       <tbody id="doctor-command-rows"></tbody>
@@ -959,12 +971,12 @@
                   </div>
                 </div>
                 <div>
-                  <h3>Permissions</h3>
+                  <h3>Yetkiler / İzinler</h3>
                   <div class="diag-meta" id="doctor-permissions-meta"></div>
                 </div>
               </div>
               <div class="diagnostics-section">
-                <h3>Doctor Issues</h3>
+                <h3>Sistem Hekimi Bulguları</h3>
                 <ul id="doctor-issues-list" class="audit-list compact-list"></ul>
               </div>
             </div>
@@ -973,19 +985,19 @@
           <article class="panel collapsible-panel" data-panel="capability_matrix" data-collapsible="capability_matrix" data-default-collapsed="true">
             <div class="panel-header">
               <div>
-                <h2>Capability Matrix</h2>
-                <p class="panel-copy" id="capability-matrix-summary">System capability overview.</p>
+                <h2>Yetenek Matrisi (Capability)</h2>
+                <p class="panel-copy" id="capability-matrix-summary">Sistem yetenekleri genel bakışı.</p>
               </div>
-              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="capability-matrix-content">Show matrix</button>
+              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="capability-matrix-content">Matrisi göster</button>
             </div>
             <div class="collapsible-content" id="capability-matrix-content">
               <div class="table-wrapper compact">
                 <table>
                   <thead>
                     <tr>
-                      <th scope="col">Capability</th>
-                      <th scope="col">Status</th>
-                      <th scope="col">Reason</th>
+                      <th scope="col">Yetenek</th>
+                      <th scope="col">Durum</th>
+                      <th scope="col">Neden</th>
                     </tr>
                   </thead>
                   <tbody id="capability-matrix-rows"></tbody>
@@ -997,10 +1009,10 @@
           <article class="panel collapsible-panel" data-panel="exposure_risk" data-collapsible="exposure_risk" data-default-collapsed="true">
             <div class="panel-header">
               <div>
-                <h2>Host Exposure Risk Labels</h2>
-                <p class="panel-copy" id="exposure-risk-summary">Host exposure risk assessment.</p>
+                <h2>Sistem Açık Risk Etiketleri</h2>
+                <p class="panel-copy" id="exposure-risk-summary">Sistem ağ maruziyeti risk değerlendirmesi.</p>
               </div>
-              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="exposure-risk-content">Show risk labels</button>
+              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="exposure-risk-content">Risk etiketlerini göster</button>
             </div>
             <div class="collapsible-content" id="exposure-risk-content">
               <div class="table-wrapper compact">
@@ -1008,10 +1020,10 @@
                   <thead>
                     <tr>
                       <th scope="col">Risk</th>
-                      <th scope="col">Reason</th>
+                      <th scope="col">Neden</th>
                       <th scope="col">Port</th>
-                      <th scope="col">Address</th>
-                      <th scope="col">Service</th>
+                      <th scope="col">Adres</th>
+                      <th scope="col">Servis</th>
                     </tr>
                   </thead>
                   <tbody id="exposure-risk-rows"></tbody>
@@ -1023,10 +1035,10 @@
           <article class="panel collapsible-panel" data-panel="audit_log_status" data-collapsible="audit_log_status" data-default-collapsed="true">
             <div class="panel-header">
               <div>
-                <h2>Audit Log Status</h2>
-                <p class="panel-copy" id="audit-log-status-summary">Audit log metadata.</p>
+                <h2>Denetim Günlüğü Durumu</h2>
+                <p class="panel-copy" id="audit-log-status-summary">Denetim günlüğü meta verileri.</p>
               </div>
-              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="audit-log-status-content">Show status</button>
+              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="audit-log-status-content">Durumu göster</button>
             </div>
             <div class="collapsible-content" id="audit-log-status-content">
               <div class="diag-meta" id="audit-log-status-meta"></div>
@@ -1037,10 +1049,10 @@
           <article class="panel collapsible-panel" data-panel="alert_history" data-collapsible="alert_history" data-default-collapsed="true">
             <div class="panel-header">
               <div>
-                <h2>Alert History</h2>
-                <p class="panel-copy" id="alert-history-summary">Persistent alert history across restarts.</p>
+                <h2>Uyarı Geçmişi</h2>
+                <p class="panel-copy" id="alert-history-summary">Yeniden başlatmalar arasında kalıcı uyarı geçmişi.</p>
               </div>
-              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="alert-history-content">Show alerts</button>
+              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="alert-history-content">Uyarıları göster</button>
             </div>
             <div class="collapsible-content" id="alert-history-content">
               <div class="diag-meta" id="alert-history-meta"></div>
@@ -1053,10 +1065,10 @@
           <article class="panel collapsible-panel" data-panel="events" data-collapsible="events" data-default-collapsed="true">
             <div class="panel-header">
               <div>
-                <h2>Recent Events</h2>
-                <p class="panel-copy" id="events-summary">Combined timeline of alerts, audit actions and diagnostics.</p>
+                <h2>Son Olaylar</h2>
+                <p class="panel-copy" id="events-summary">Uyarıların, denetim eylemlerinin ve teşhislerin birleşik zaman çizelgesi.</p>
               </div>
-              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="events-content">Show events</button>
+              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="events-content">Olayları göster</button>
             </div>
             <div class="collapsible-content" id="events-content">
               <div class="diagnostics-section">
@@ -1068,10 +1080,10 @@
           <article class="panel collapsible-panel" data-panel="history_storage_status" data-collapsible="history_storage_status" data-default-collapsed="true">
             <div class="panel-header">
               <div>
-                <h2>History Storage Status</h2>
-                <p class="panel-copy" id="history-storage-summary">Metric history JSONL storage metadata.</p>
+                <h2>Geçmiş Depolama Durumu</h2>
+                <p class="panel-copy" id="history-storage-summary">Metrik geçmişi JSONL depolama meta verileri.</p>
               </div>
-              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="history-storage-content">Show status</button>
+              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="history-storage-content">Durumu göster</button>
             </div>
             <div class="collapsible-content" id="history-storage-content">
               <div class="diag-meta" id="history-storage-meta"></div>
@@ -1081,13 +1093,334 @@
           <article class="panel collapsible-panel" data-panel="audit_rotation_status" data-collapsible="audit_rotation_status" data-default-collapsed="true">
             <div class="panel-header">
               <div>
-                <h2>Audit Rotation Status</h2>
-                <p class="panel-copy" id="audit-rotation-summary">Audit log rotation readiness.</p>
+                <h2>Denetim Rotasyon Durumu</h2>
+                <p class="panel-copy" id="audit-rotation-summary">Denetim günlüğü rotasyon hazırlığı.</p>
               </div>
-              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="audit-rotation-content">Show status</button>
+              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="audit-rotation-content">Durumu göster</button>
             </div>
             <div class="collapsible-content" id="audit-rotation-content">
               <div class="diag-meta" id="audit-rotation-meta"></div>
+            </div>
+          </article>
+
+          <!-- Phase 4 panels -->
+          <article class="panel collapsible-panel" data-panel="automation_control_center" data-collapsible="automation_control_center" data-default-collapsed="true">
+            <div class="panel-header">
+              <div>
+                <h2>Otomasyon Kontrol Merkezi</h2>
+                <p class="panel-copy" id="automation-control-summary">Otomasyon kural kaydı, durum ve eylemler.</p>
+              </div>
+              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="automation-control-content">Kontrol merkezini göster</button>
+            </div>
+            <div class="collapsible-content" id="automation-control-content">
+              <div id="automation-control-status" class="diag-meta"></div>
+              <div id="automation-control-rules" class="diagnostics-section"></div>
+              <div id="automation-control-history" class="diagnostics-section">
+                <h3>Son Otomasyon Geçmişi</h3>
+                <ul id="automation-control-history-list" class="audit-list compact-list"></ul>
+              </div>
+            </div>
+          </article>
+
+          <article class="panel collapsible-panel" data-panel="audit_explorer" data-collapsible="audit_explorer" data-default-collapsed="true">
+            <div class="panel-header">
+              <div>
+                <h2>Denetim Gezgini</h2>
+                <p class="panel-copy" id="audit-explorer-summary">Denetim günlüğü kayıtlarını arayın ve filtreleyin.</p>
+              </div>
+              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="audit-explorer-content">Gezgini göster</button>
+            </div>
+            <div class="collapsible-content" id="audit-explorer-content">
+              <div class="audit-explorer-controls">
+                <label>Arama: <input id="audit-explorer-q" type="text" placeholder="Metin ara..." /></label>
+                <label>Tür: <input id="audit-explorer-type" type="text" placeholder="Örn. fan_mode_change" /></label>
+                <label>Önem: <input id="audit-explorer-severity" type="text" placeholder="Örn. success" /></label>
+                <label>Limit: <input id="audit-explorer-limit" type="number" value="20" min="1" max="200" /></label>
+                <button type="button" class="secondary-button" id="audit-explorer-search-btn">Ara</button>
+              </div>
+              <div id="audit-explorer-meta" class="diag-meta"></div>
+              <div class="diagnostics-section">
+                <ul id="audit-explorer-results" class="audit-list compact-list"></ul>
+              </div>
+              <div class="diagnostics-section">
+                <h3>Rotasyon Durumu</h3>
+                <div id="audit-explorer-rotation-status" class="diag-meta"></div>
+              </div>
+            </div>
+          </article>
+
+          <!-- Phase 10 — Metric Performance Panel -->
+          <article class="panel collapsible-panel" data-panel="metric_performance" data-collapsible="metric_performance" data-default-collapsed="true">
+            <div class="panel-header">
+              <div>
+                <h2>Metrik Performansı</h2>
+                <p class="panel-copy" id="metric-performance-summary">Toplayıcı süreleri ve önbellek durumu genel bakışı.</p>
+              </div>
+              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="metric-performance-content">Performansı göster</button>
+            </div>
+            <div class="collapsible-content" id="metric-performance-content">
+              <div id="metric-performance-stats" class="diag-meta"></div>
+              <div id="metric-performance-collectors" class="diagnostics-section"></div>
+              <div id="metric-performance-cache" class="diagnostics-section"></div>
+            </div>
+          </article>
+
+          <!-- Phase 10 — Health Timeline Panel -->
+          <article class="panel collapsible-panel" data-panel="health_timeline" data-collapsible="health_timeline" data-default-collapsed="true">
+            <div class="panel-header">
+              <div>
+                <h2>Sağlık Zaman Çizelgesi</h2>
+                <p class="panel-copy" id="health-timeline-summary">Son sağlık puanı geçmişi ve zaman çizelgesi kayıtları.</p>
+              </div>
+              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="health-timeline-content">Zaman çizelgesini göster</button>
+            </div>
+            <div class="collapsible-content" id="health-timeline-content">
+              <div id="health-timeline-meta" class="diag-meta"></div>
+              <div id="health-timeline-records" class="diagnostics-section"></div>
+            </div>
+          </article>
+
+          <!-- Phase 8 — History Management & Export Center -->
+          <article class="panel collapsible-panel" data-panel="history_management" data-collapsible="history_management" data-default-collapsed="true">
+            <div class="panel-header">
+              <div>
+                <h2>Geçmiş Yönetimi</h2>
+                <p class="panel-copy" id="history-management-summary">Geçmiş verileri için depolama durumu ve dışa aktarma araçları.</p>
+              </div>
+              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="history-management-content">Geçmiş yönetimini göster</button>
+            </div>
+            <div class="collapsible-content" id="history-management-content">
+              <!-- Storage Status Items -->
+              <div class="diagnostics-section">
+                <h3>Depolama Durumu</h3>
+                <div id="history-management-storage" class="diag-meta"></div>
+              </div>
+              <!-- History Retention Settings -->
+              <div class="widget-settings-section">
+                <h3>Geçmiş Saklama Ayarları</h3>
+                <p class="panel-copy">Metrik geçmişi saklama sınırlarını yapılandırın. Değişiklikler kaydedildikten sonra geçerli olur.</p>
+                <div class="settings-policy-grid">
+                  <label>Maksimum örnek:
+                    <input id="history-max-samples" type="number" min="10" max="10000" step="10" value="720" />
+                  </label>
+                  <label>Saklama (saniye):
+                    <input id="history-retention-seconds" type="number" min="60" max="86400" step="60" value="3600" />
+                  </label>
+                  <label>Boyut uyarısı (bayt):
+                    <input id="history-size-warning-bytes" type="number" min="1048576" max="104857600" step="1048576" value="5242880" />
+                  </label>
+                </div>
+                <div class="form-actions" style="margin-top:0.5rem">
+                  <button type="button" class="secondary-button" id="history-retention-save-btn">Saklama ayarlarını kaydet</button>
+                  <span id="history-retention-status" class="helper-text" style="display:inline;margin-left:0.5rem">Hazır</span>
+                </div>
+              </div>
+              <!-- Export Center -->
+              <div class="diagnostics-section">
+                <h3>Dışa Aktarma Merkezi</h3>
+                <p class="panel-copy">Geçmiş verilerini JSON olarak dışa aktarın. Denetim yükleri özetlenmiştir; ham komut çıktıları dahil edilmez.</p>
+                <div class="audit-explorer-controls">
+                  <label>Tür:
+                    <select id="export-type">
+                      <option value="metrics">Metrikler</option>
+                      <option value="alerts">Uyarılar</option>
+                      <option value="notifications">Bildirimler</option>
+                      <option value="automation">Otomasyon</option>
+                      <option value="audit">Denetim</option>
+                      <option value="events">Olaylar</option>
+                    </select>
+                  </label>
+                  <label>Biçim:
+                    <select id="export-format">
+                      <option value="json">JSON</option>
+                    </select>
+                  </label>
+                  <label>Limit:
+                    <input id="export-limit" type="number" value="500" min="1" max="5000" />
+                  </label>
+                  <button type="button" class="secondary-button" id="export-btn">Dışa Aktar</button>
+                  <button type="button" class="secondary-button" id="export-download-btn" style="display:none">JSON İndir</button>
+                </div>
+                <div id="export-result" class="diag-meta" style="margin-top:0.5rem"></div>
+                <pre id="export-json" class="detail-pre" style="max-height:300px;overflow:auto;display:none"></pre>
+              </div>
+            </div>
+          </article>
+
+        </section>
+      </section>
+        </section>
+
+        <section class="page-view" data-page-view="settings" aria-label="Settings workspace" hidden>
+      <section class="dashboard-section settings-section" aria-labelledby="settings-heading-label">
+        <div class="section-heading">
+          <div>
+            <p class="section-eyebrow">Yapılandırma</p>
+            <h2 id="settings-heading-label">Ayarlar ve Bildirim Merkezi</h2>
+          </div>
+          <p class="section-copy">Widget tercihleri, bildirim politikası, denetim rotasyonu, otomasyon arayüzü, panel kartları ve geçmiş saklama için merkezi kontrol.</p>
+        </div>
+        <section class="dashboard-grid dashboard-grid-settings">
+
+          <!-- Phase 5 — Notification Center -->
+          <article class="panel collapsible-panel" data-panel="notification_center" data-collapsible="notification_center" data-default-collapsed="true">
+            <div class="panel-header">
+              <div>
+                <h2>Bildirim Merkezi</h2>
+                <p class="panel-copy" id="notification-center-summary">Politika özeti, son bildirimler ve işlemler.</p>
+              </div>
+              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="notification-center-content">Bildirimleri göster</button>
+            </div>
+            <div class="collapsible-content" id="notification-center-content">
+              <!-- Policy Summary -->
+              <div class="diagnostics-section" id="notification-policy-section">
+                <h3>Bildirim Politikası</h3>
+                <div id="notification-policy-info" class="diag-meta"></div>
+              </div>
+              <!-- Capability Summary -->
+              <div class="diagnostics-section" id="notification-capability-section">
+                <h3>Masaüstü Bildirim Yeteneği</h3>
+                <div id="notification-capability-info" class="diag-meta"></div>
+              </div>
+              <!-- Counts -->
+              <div class="diagnostics-section" id="notification-counts-section">
+                <h3>Bildirim Sayıları</h3>
+                <div id="notification-counts" class="diag-meta"></div>
+              </div>
+              <!-- Quiet Hours -->
+              <div class="diagnostics-section" id="notification-quiet-hours-section">
+                <h3>Sessiz Saatler ve Bekleme Süresi</h3>
+                <div id="notification-quiet-info" class="diag-meta"></div>
+              </div>
+              <!-- Test Controls -->
+              <div class="diagnostics-section">
+                <h3>Test Bildirimi Gönder</h3>
+                <div class="audit-explorer-controls">
+                  <label>Başlık: <input id="notif-test-title" type="text" placeholder="Test başlığı" value="Test bildirimi" /></label>
+                  <label>Mesaj: <input id="notif-test-message" type="text" placeholder="Test mesajı" value="Bu bir test bildirimidir." /></label>
+                  <label>Önem:
+                    <select id="notif-test-severity">
+                      <option value="info">Bilgi</option>
+                      <option value="warning" selected>Uyarı</option>
+                      <option value="critical">Kritik</option>
+                    </select>
+                  </label>
+                  <label>Kanal:
+                    <select id="notif-test-channel">
+                      <option value="dashboard" selected>Panel</option>
+                      <option value="desktop">Masaüstü</option>
+                    </select>
+                  </label>
+                  <button type="button" class="secondary-button" id="notif-test-btn">Test Gönder</button>
+                  <span id="notif-test-result" class="diag-meta" style="display:inline;margin-left:0.5rem"></span>
+                </div>
+              </div>
+              <!-- Notification List -->
+              <div class="diagnostics-section">
+                <h3>Son Bildirimler</h3>
+                <ul id="notification-list" class="audit-list compact-list"></ul>
+              </div>
+            </div>
+          </article>
+
+          <!-- Settings Control Center (moved to Settings workspace) -->
+          <article class="panel collapsible-panel" data-panel="settings_control_center" data-collapsible="settings_control_center" data-default-collapsed="true">
+            <div class="panel-header">
+              <div>
+                <h2>Ayarlar Kontrol Merkezi</h2>
+                <p class="panel-copy">Widget görünürlüğü, bildirim politikası, denetim rotasyonu, otomasyon tercihleri ve panel kartı görünürlüğü için merkezi panel.</p>
+              </div>
+              <button type="button" class="secondary-button collapsible-toggle" aria-expanded="false" aria-controls="settings-control-center-content">Ayarlar merkezini göster</button>
+            </div>
+            <div class="collapsible-content" id="settings-control-center-content">
+              <div class="form-actions">
+                <button type="button" class="primary-button" id="settings-cc-save-btn">Ayarları kaydet</button>
+                <button type="button" class="secondary-button" id="settings-cc-reload-btn">Yapılandırmayı yeniden yükle</button>
+                <span id="settings-cc-status" class="helper-text" style="display:inline;margin-left:0.5rem">Hazır</span>
+              </div>
+
+              <div class="widget-settings-section">
+                <h3>Widget Görünürlük Ayarları</h3>
+                <p class="panel-copy">Plasma widget'ında hangi rozet ve durum göstergelerinin görüneceğini kontrol edin. Bu ayarlar yalnızca widget'ı etkiler, kontrol panelini etkilemez.</p>
+                <div class="card-toggles" id="widget-visibility-toggles">
+                  <label class="toggle-row" for="widget-visibility-health-score"><input id="widget-visibility-health-score" type="checkbox" data-widget-visibility="showHealthScore" checked /><span>Sağlık puanını göster</span></label>
+                  <label class="toggle-row" for="widget-visibility-alert-badge"><input id="widget-visibility-alert-badge" type="checkbox" data-widget-visibility="showAlertBadge" checked /><span>Uyarı rozetini göster</span></label>
+                  <label class="toggle-row" for="widget-visibility-notification-badge"><input id="widget-visibility-notification-badge" type="checkbox" data-widget-visibility="showNotificationBadge" checked /><span>Bildirim rozetini göster</span></label>
+                  <label class="toggle-row" for="widget-visibility-backend-status"><input id="widget-visibility-backend-status" type="checkbox" data-widget-visibility="showBackendStatus" checked /><span>Sunucu durumunu göster</span></label>
+                </div>
+              </div>
+
+              <div class="widget-settings-section">
+                <h3>Bildirim Politikası Ayarları</h3>
+                <p class="panel-copy">Masaüstü ve panel kanallarındaki bildirim davranışını yapılandırın. Masaüstü bildirimleri isteğe bağlıdır (varsayılan kapalı).</p>
+                <div class="settings-policy-grid">
+                  <label class="toggle-row" for="notif-policy-enabled"><input id="notif-policy-enabled" type="checkbox" data-notif="enabled" /><span>Bildirimleri etkinleştir</span></label>
+                  <label class="toggle-row" for="notif-desktop-enabled"><input id="notif-desktop-enabled" type="checkbox" data-notif="desktop.enabled" /><span>Masaüstü bildirimleri</span></label>
+                  <label class="toggle-row" for="notif-dashboard-enabled"><input id="notif-dashboard-enabled" type="checkbox" data-notif="dashboard.enabled" checked /><span>Panel bildirimleri</span></label>
+                  <label class="toggle-row" for="notif-quiet-hours-enabled"><input id="notif-quiet-hours-enabled" type="checkbox" data-notif="quietHours.enabled" /><span>Sessiz saatler</span></label>
+                </div>
+                <div class="settings-policy-details" style="margin-top:0.5rem;display:grid;gap:0.5rem;grid-template-columns:repeat(2,1fr)">
+                  <label>Masaüstü komutu: <select id="notif-desktop-command" data-notif="desktop.command"><option value="auto">Otomatik</option><option value="notify-send">notify-send</option><option value="kdialog">kdialog</option><option value="qdbus">qdbus</option><option value="qdbus-qt6">qdbus-qt6</option><option value="dbus-send">dbus-send</option><option value="disabled">Devre Dışı</option></select></label>
+                  <label>Masaüstü min önem derecesi: <select id="notif-desktop-min-severity" data-notif="desktop.minSeverity"><option value="info">Bilgi</option><option value="warning">Uyarı</option><option value="critical" selected>Kritik</option></select></label>
+                  <label>Panel min önem derecesi: <select id="notif-dashboard-min-severity" data-notif="dashboard.minSeverity"><option value="info">Bilgi</option><option value="warning" selected>Uyarı</option><option value="critical">Kritik</option></select></label>
+                  <label>Bekleme süresi (s): <input id="notif-cooldown-seconds" type="number" min="0" max="86400" step="60" data-notif="cooldownSeconds" /></label>
+                  <label>Sessiz saat başlangıcı: <input id="notif-quiet-hours-start" type="text" placeholder="23:00" data-notif="quietHours.start" /></label>
+                  <label>Sessiz saat bitişi: <input id="notif-quiet-hours-end" type="text" placeholder="07:00" data-notif="quietHours.end" /></label>
+                </div>
+                <p class="section-label" style="margin-top:0.5rem">Bildirim kategorileri</p>
+                <div class="card-toggles" id="notif-category-toggles" style="margin-top:0.25rem">
+                  <label class="toggle-row" for="notif-cat-cpu"><input id="notif-cat-cpu" type="checkbox" data-notif-category="cpu" checked /><span>CPU</span></label>
+                  <label class="toggle-row" for="notif-cat-memory"><input id="notif-cat-memory" type="checkbox" data-notif-category="memory" checked /><span>Bellek</span></label>
+                  <label class="toggle-row" for="notif-cat-disk"><input id="notif-cat-disk" type="checkbox" data-notif-category="disk" checked /><span>Disk</span></label>
+                  <label class="toggle-row" for="notif-cat-gpu"><input id="notif-cat-gpu" type="checkbox" data-notif-category="gpu" checked /><span>GPU</span></label>
+                  <label class="toggle-row" for="notif-cat-fan"><input id="notif-cat-fan" type="checkbox" data-notif-category="fan" checked /><span>Fan</span></label>
+                  <label class="toggle-row" for="notif-cat-service"><input id="notif-cat-service" type="checkbox" data-notif-category="service" checked /><span>Servis</span></label>
+                  <label class="toggle-row" for="notif-cat-host"><input id="notif-cat-host" type="checkbox" data-notif-category="host" checked /><span>Sistem</span></label>
+                  <label class="toggle-row" for="notif-cat-system"><input id="notif-cat-system" type="checkbox" data-notif-category="system" checked /><span>Genel</span></label>
+                </div>
+              </div>
+
+              <div class="widget-settings-section">
+                <h3>Denetim Rotasyon Politikası Ayarları</h3>
+                <p class="panel-copy">Otomatik veya manuel denetim günlüğü rotasyonunu yapılandırın. <strong class="warn-text">Otomatik mod, kullanıcı onayı olmadan denetim günlüğünü döndürür.</strong></p>
+                <div class="settings-policy-grid">
+                  <label class="toggle-row" for="audit-rotation-enabled"><input id="audit-rotation-enabled" type="checkbox" data-audit="enabled" /><span>Rotasyon politikasını etkinleştir</span></label>
+                </div>
+                <div class="settings-policy-details" style="margin-top:0.5rem;display:grid;gap:0.5rem;grid-template-columns:repeat(2,1fr)">
+                  <label>Mod: <select id="audit-rotation-mode" data-audit="mode"><option value="suggested">Önerilen</option><option value="manual">Manuel</option><option value="automatic">Otomatik</option></select></label>
+                  <label>Max bayt: <input id="audit-rotation-max-bytes" type="number" min="1048576" max="104857600" step="1048576" data-audit="maxBytes" /></label>
+                  <label>Max kayıt: <input id="audit-rotation-max-entries" type="number" min="100" max="50000" step="100" data-audit="maxEntries" /></label>
+                  <label>Arşivleri koru: <input id="audit-rotation-keep-archives" type="number" min="0" max="50" step="1" data-audit="keepArchives" /></label>
+                </div>
+                <p class="helper-text" id="audit-rotation-warning" style="color:var(--warn);margin-top:0.25rem"></p>
+              </div>
+
+              <div class="widget-settings-section">
+                <h3>Otomasyon Tercihleri</h3>
+                <p class="panel-copy">Otomasyon kurallarının ve önerilerinin panel arayüzünde nasıl görüneceğini kontrol edin.</p>
+                <div class="card-toggles">
+                  <label class="toggle-row" for="automation-ui-show-suggestions"><input id="automation-ui-show-suggestions" type="checkbox" data-automation-ui="showSuggestions" checked /><span>Önerileri göster</span></label>
+                  <label class="toggle-row" for="automation-ui-show-history"><input id="automation-ui-show-history" type="checkbox" data-automation-ui="showRecentHistory" checked /><span>Son geçmişi göster</span></label>
+                </div>
+              </div>
+
+              <div class="widget-settings-section">
+                <h3>Panel Kartı Görünürlük Yöneticisi</h3>
+                <p class="panel-copy">Kontrol paneli kartlarının görünürlüğünü açıp kapatın. Widget kartı görünürlüğündeki değişiklikler Widget yerleşimi bölümünden yönetilir.</p>
+                <div class="form-actions" style="margin-top:0.5rem">
+                  <button type="button" class="secondary-button small-button" id="dashboard-cards-enable-all">Hepsini etkinleştir</button>
+                  <button type="button" class="secondary-button small-button" id="dashboard-cards-disable-all">Hepsini devre dışı bırak</button>
+                  <button type="button" class="secondary-button small-button" id="dashboard-cards-reset-defaults">Varsayılanlara sıfırla</button>
+                </div>
+                <div class="card-toggles" id="settings-cc-dashboard-cards"></div>
+              </div>
+
+              <div class="widget-settings-section">
+                <h3>Yapılandırma Durumu</h3>
+                <div class="diag-meta" id="settings-cc-config-status"></div>
+              </div>
+
+              <p class="helper-text" id="settings-cc-footer" role="status" aria-live="polite">Ayarlar kontrol merkezi — değişiklikler yerel yapılandırma dosyasına kaydedilir.</p>
             </div>
           </article>
         </section>
@@ -1096,6 +1429,6 @@
       </div>
     </main>
 
-    <script src="/app.js?v=phase6" defer></script>
+    <script src="/app.js?v=phase9" defer></script>
   </body>
 </html>

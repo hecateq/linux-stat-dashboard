@@ -19,9 +19,17 @@ PlasmoidItem {
     property int manualFanSpeedPreview: 60
     property bool fanSliderPressed: false
 
-    readonly property color surfaceBase: Qt.rgba(0.06, 0.08, 0.12, 0.94)
-    readonly property color surfaceRaised: Qt.rgba(0.085, 0.105, 0.15, 0.94)
-    readonly property color surfaceHover: Qt.rgba(0.1, 0.12, 0.17, 0.94)
+    // Phase 6 — Widget Sync & Compact Status Center
+    property bool isBackendOnline: false
+    property int lastSuccessfulRefreshAt: 0
+    property string degradedReason: ""
+    property var notificationData: ({})
+    property bool notificationLoading: false
+    property bool notificationError: false
+
+    readonly property color surfaceBase: Qt.rgba(Kirigami.Theme.backgroundColor.r, Kirigami.Theme.backgroundColor.g, Kirigami.Theme.backgroundColor.b, 0.94)
+    readonly property color surfaceRaised: Qt.rgba(Kirigami.Theme.alternateBackgroundColor.r, Kirigami.Theme.alternateBackgroundColor.g, Kirigami.Theme.alternateBackgroundColor.b, 0.94)
+    readonly property color surfaceHover: Qt.rgba(Kirigami.Theme.hoverColor.r, Kirigami.Theme.hoverColor.g, Kirigami.Theme.hoverColor.b, 0.94)
     readonly property color borderSoft: Qt.alpha(Kirigami.Theme.textColor, 0.08)
     readonly property color textStrong: Qt.alpha(Kirigami.Theme.textColor, 0.92)
     readonly property color textSoft: Qt.alpha(Kirigami.Theme.textColor, 0.82)
@@ -50,21 +58,69 @@ PlasmoidItem {
                 try {
                     root.metrics = JSON.parse(xhr.responseText);
                     root.errorMessage = "";
+                    root.isBackendOnline = true;
+                    root.lastSuccessfulRefreshAt = Math.floor(Date.now() / 1000);
+                    root.degradedReason = "";
                     root.syncFanPreview(false)
                 } catch (error) {
                     root.errorMessage = "Dashboard JSON parse failed";
+                    root.isBackendOnline = false;
+                    root.degradedReason = "Metrics response is not valid JSON";
                 }
             } else {
                 root.errorMessage = "Dashboard API is offline";
+                root.isBackendOnline = false;
+                root.degradedReason = "Backend returned status " + xhr.status;
             }
         }
         xhr.ontimeout = function() {
             root.loading = false;
             root.errorMessage = "Dashboard API timed out";
+            root.isBackendOnline = false;
+            root.degradedReason = "Backend did not respond within 3 seconds";
         }
         xhr.onerror = function() {
             root.loading = false;
             root.errorMessage = "Dashboard API connection failed";
+            root.isBackendOnline = false;
+            root.degradedReason = "Cannot connect to backend at " + root.endpoint;
+        }
+        xhr.send();
+    }
+
+    function requestNotifications() {
+        root.notificationLoading = true;
+        root.notificationError = false;
+        const xhr = new XMLHttpRequest();
+        xhr.open("GET", "http://127.0.0.1:3580/api/notifications?limit=20");
+        xhr.timeout = 3000;
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState !== XMLHttpRequest.DONE) {
+                return;
+            }
+            root.notificationLoading = false;
+            if (xhr.status >= 200 && xhr.status < 300) {
+                try {
+                    root.notificationData = JSON.parse(xhr.responseText);
+                    root.notificationError = false;
+                } catch (error) {
+                    root.notificationError = true;
+                    root.notificationData = {};
+                }
+            } else {
+                root.notificationError = true;
+                root.notificationData = {};
+            }
+        }
+        xhr.ontimeout = function() {
+            root.notificationLoading = false;
+            root.notificationError = true;
+            root.notificationData = {};
+        }
+        xhr.onerror = function() {
+            root.notificationLoading = false;
+            root.notificationError = true;
+            root.notificationData = {};
         }
         xhr.send();
     }
@@ -268,7 +324,10 @@ PlasmoidItem {
     function widgetConfig() {
         return root.metrics.config && root.metrics.config.widget
             ? root.metrics.config.widget
-            : { expanded: false, layout: "normal", cards: ["summary", "cpu", "memory", "gpu", "disk", "fan_control", "status"] };
+            : { expanded: false, layout: "normal",
+                showHealthScore: true, showAlertBadge: true,
+                showNotificationBadge: true, showBackendStatus: true,
+                cards: ["summary", "cpu", "memory", "gpu", "disk", "fan_control", "status"] };
     }
 
     function widgetExpanded() {
@@ -284,6 +343,169 @@ PlasmoidItem {
         return cards.indexOf(cardId) !== -1;
     }
 
+    // Phase 6 — Widget config toggles
+    function shouldShowHealthScore() {
+        const cfg = root.widgetConfig();
+        return cfg.showHealthScore !== false;
+    }
+
+    function shouldShowAlertBadge() {
+        const cfg = root.widgetConfig();
+        return cfg.showAlertBadge !== false;
+    }
+
+    function shouldShowNotificationBadge() {
+        const cfg = root.widgetConfig();
+        return cfg.showNotificationBadge !== false;
+    }
+
+    function shouldShowBackendStatus() {
+        const cfg = root.widgetConfig();
+        return cfg.showBackendStatus !== false;
+    }
+
+    // Health Score helpers
+    function healthScoreValue() {
+        if (!root.metrics.health || root.metrics.health.score === undefined) {
+            return -1;
+        }
+        return root.metrics.health.score;
+    }
+
+    function healthScoreStatus() {
+        if (!root.metrics.health || !root.metrics.health.status) {
+            return "unknown";
+        }
+        return root.metrics.health.status;
+    }
+
+    function healthScoreSummary() {
+        if (!root.metrics.health || !root.metrics.health.summary) {
+            return "";
+        }
+        return root.metrics.health.summary;
+    }
+
+    function healthScoreColor() {
+        const status = root.healthScoreStatus();
+        if (status === "critical") return root.criticalColor;
+        if (status === "warning") return root.warningColor;
+        if (status === "good" || status === "excellent") return root.successColor;
+        return root.accentColor;
+    }
+
+    // Alert badge helpers (from phase2Alerts)
+    function activeAlerts() {
+        return root.metrics.phase2Alerts || [];
+    }
+
+    function activeAlertCount() {
+        return root.activeAlerts().length;
+    }
+
+    function criticalAlertCount() {
+        const items = root.activeAlerts();
+        let count = 0;
+        for (let i = 0; i < items.length; i += 1) {
+            if (items[i].severity === "critical") count += 1;
+        }
+        return count;
+    }
+
+    function warningAlertCount() {
+        const items = root.activeAlerts();
+        let count = 0;
+        for (let i = 0; i < items.length; i += 1) {
+            if (items[i].severity === "warning") count += 1;
+        }
+        return count;
+    }
+
+    function mostRecentAlertTitle() {
+        const items = root.activeAlerts();
+        if (items.length === 0) return "";
+        return items[0].title || items[0].message || "";
+    }
+
+    function alertBadgeColor() {
+        if (root.criticalAlertCount() > 0) return root.criticalColor;
+        if (root.warningAlertCount() > 0) return root.warningColor;
+        return root.successColor;
+    }
+
+    // Notification badge helpers
+    function notificationSummary() {
+        return root.notificationData.summary || {};
+    }
+
+    function notificationTotal() {
+        const s = root.notificationSummary();
+        return s.total || 0;
+    }
+
+    function notificationFailedCount() {
+        const s = root.notificationSummary();
+        return s.failed || 0;
+    }
+
+    function notificationSuppressedCount() {
+        const s = root.notificationSummary();
+        return s.suppressed || 0;
+    }
+
+    function latestNotificationTitle() {
+        const items = root.notificationData.items || [];
+        if (items.length === 0) return "";
+        return items[0].title || "";
+    }
+
+    function notificationPolicy() {
+        return root.notificationData.policy || {};
+    }
+
+    function notificationDisabled() {
+        const policy = root.notificationPolicy();
+        return policy.enabled === false;
+    }
+
+    function notificationBadgeColor() {
+        if (root.notificationError) return root.warningColor;
+        if (root.notificationFailedCount() > 0) return root.warningColor;
+        return root.accentColor;
+    }
+
+    // Backend status helpers
+    function secondsSinceLastRefresh() {
+        if (root.lastSuccessfulRefreshAt === 0) return -1;
+        return Math.floor(Date.now() / 1000) - root.lastSuccessfulRefreshAt;
+    }
+
+    function backendStaleSeconds() {
+        return 30;
+    }
+
+    function isBackendDegraded() {
+        return root.isBackendOnline && root.degradedReason.length > 0;
+    }
+
+    function backendStatusText() {
+        if (!root.isBackendOnline) {
+            const secs = root.secondsSinceLastRefresh();
+            if (secs <= 0) return "Backend offline — no data yet";
+            return "Backend offline — last data " + secs + "s ago";
+        }
+        if (root.isBackendDegraded()) {
+            return "Degraded — " + root.degradedReason;
+        }
+        return "Backend online";
+    }
+
+    function backendStatusColor() {
+        if (!root.isBackendOnline) return root.criticalColor;
+        if (root.isBackendDegraded()) return root.warningColor;
+        return root.successColor;
+    }
+
     function isVerticalLayout() {
         return root.widgetConfig().layout === "vertical";
     }
@@ -297,6 +519,9 @@ PlasmoidItem {
 
     function fanStatusSubtitle() {
         const control = root.fanControl();
+        if (!root.isBackendOnline) {
+            return "Backend offline — fan control unavailable";
+        }
         if (!control.available) {
             return control.reason || "NVIDIA fan control is unavailable in this session.";
         }
@@ -441,7 +666,7 @@ PlasmoidItem {
     }
 
     function overallLevel() {
-        if (root.errorMessage.length > 0) {
+        if (!root.isBackendOnline || root.errorMessage.length > 0) {
             return "offline";
         }
 
@@ -535,6 +760,14 @@ PlasmoidItem {
         onTriggered: root.requestMetrics()
     }
 
+    Timer {
+        interval: 15000
+        repeat: true
+        running: true
+        triggeredOnStart: true
+        onTriggered: root.requestNotifications()
+    }
+
     component StatusBadge: Rectangle {
         property string text: ""
         property color accent: root.accentColor
@@ -606,6 +839,10 @@ PlasmoidItem {
         color: selected ? Qt.alpha(accent, 0.16) : Qt.alpha(root.textStrong, 0.04)
         border.color: selected ? Qt.alpha(accent, 0.32) : Qt.alpha(root.textStrong, 0.08)
         opacity: actionEnabled ? 1 : 0.48
+
+        Accessible.role: Accessible.Button
+        Accessible.name: text
+        Accessible.description: selected ? "Selected option" : "Select option"
 
         Behavior on color {
             ColorAnimation { duration: 140 }
@@ -681,10 +918,10 @@ PlasmoidItem {
                 color: Qt.alpha(root.textStrong, 0.1)
 
                 Rectangle {
-                    width: Math.max(8, parent.width * Math.min(Math.max(parent.parent.parent.parent.progress, 0), 1))
+                    width: Math.max(8, parent.width * Math.min(Math.max(parent.parent.parent.progress, 0), 1))
                     height: parent.height
                     radius: parent.radius
-                    color: parent.parent.parent.parent.accent
+                    color: parent.parent.parent.accent
 
                     Behavior on width {
                         NumberAnimation { duration: 260; easing.type: Easing.OutCubic }
@@ -702,7 +939,7 @@ PlasmoidItem {
         property int outerMargin: compactMode ? 12 : 14
         property bool detailsExpanded: root.widgetExpanded()
         property bool showMetricGrid: detailsExpanded && root.hasVisibleMetricCards()
-        property bool showFanCard: root.fanControl().available && root.isCardVisible("fan_control")
+        property bool showFanCard: root.fanControl().available && root.isCardVisible("fan_control") && root.isBackendOnline
         property bool showFanDetails: showFanCard && detailsExpanded
         property bool showManualFanSlider: showFanDetails && root.fanControl().mode === "manual"
 
@@ -856,6 +1093,25 @@ PlasmoidItem {
                             accent: root.accentColor
                         }
 
+                        InlineChip {
+                            visible: root.healthScoreValue() >= 0 && root.shouldShowHealthScore()
+                            text: `Score • ${root.healthScoreValue()}`
+                            accent: root.healthScoreColor()
+                        }
+
+                        InlineChip {
+                            visible: root.activeAlertCount() > 0 && root.shouldShowAlertBadge()
+                            text: root.criticalAlertCount() > 0
+                                ? `Alerts • ${root.activeAlertCount()} (${root.criticalAlertCount()} critical)`
+                                : `Alerts • ${root.activeAlertCount()}`
+                            accent: root.alertBadgeColor()
+                        }
+
+                        InlineChip {
+                            visible: root.notificationTotal() > 0 && root.shouldShowNotificationBadge() && !root.notificationError
+                            text: `Notif • ${root.notificationTotal()}`
+                            accent: root.notificationBadgeColor()
+                        }
                     }
                 }
             }
@@ -905,6 +1161,213 @@ PlasmoidItem {
                     subtitle: root.rootDisk() ? `${root.formatBytes(root.rootDisk().available)} free on ${root.rootDisk().mountpoint}` : "Disk metric unavailable"
                     progress: root.rootDisk() ? root.rootDisk().percent / 100 : 0
                     accent: root.rootDisk() ? root.statusColorForPercent(root.rootDisk().percent, 80, 90) : root.accentColor
+                }
+            }
+
+            // Phase 6 — Health summary (expanded mode)
+            Rectangle {
+                visible: detailsExpanded && root.shouldShowHealthScore() && root.healthScoreValue() >= 0
+                Layout.fillWidth: true
+                Layout.preferredHeight: healthSummaryContent.implicitHeight + (compactMode ? 8 : 10) * 2
+                radius: 12
+                color: Qt.alpha(root.textStrong, 0.035)
+                border.color: root.borderSoft
+
+                ColumnLayout {
+                    id: healthSummaryContent
+                    anchors.top: parent.top
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.margins: compactMode ? 8 : 10
+                    spacing: 4
+
+                    Controls.Label {
+                        text: "System Health"
+                        color: root.textSoft
+                        font.pointSize: 9
+                        font.bold: true
+                    }
+
+                    Controls.Label {
+                        text: `Score ${root.healthScoreValue()}/100 — ${root.healthScoreStatus()}`
+                        color: root.healthScoreColor()
+                        font.pointSize: compactMode ? 10 : 11
+                        font.bold: true
+                    }
+
+                    Controls.Label {
+                        text: root.healthScoreSummary()
+                        color: root.textMuted
+                        font.pointSize: 8
+                        wrapMode: Text.WordWrap
+                        Layout.fillWidth: true
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                    }
+                }
+            }
+
+            // Phase 6 — Alerts summary (expanded mode)
+            Rectangle {
+                visible: detailsExpanded && root.activeAlertCount() > 0 && root.shouldShowAlertBadge()
+                Layout.fillWidth: true
+                Layout.preferredHeight: alertSummaryContent.implicitHeight + (compactMode ? 8 : 10) * 2
+                radius: 12
+                color: Qt.alpha(root.textStrong, 0.035)
+                border.color: root.borderSoft
+
+                ColumnLayout {
+                    id: alertSummaryContent
+                    anchors.top: parent.top
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.margins: compactMode ? 8 : 10
+                    spacing: 4
+
+                    Controls.Label {
+                        text: "Active Alerts"
+                        color: root.textSoft
+                        font.pointSize: 9
+                        font.bold: true
+                    }
+
+                    Controls.Label {
+                        text: root.criticalAlertCount() > 0
+                            ? `${root.activeAlertCount()} total • ${root.criticalAlertCount()} critical • ${root.warningAlertCount()} warning`
+                            : `${root.activeAlertCount()} total • ${root.warningAlertCount()} warning`
+                        color: root.alertBadgeColor()
+                        font.pointSize: compactMode ? 10 : 11
+                        font.bold: true
+                    }
+
+                    Controls.Label {
+                        text: root.mostRecentAlertTitle()
+                        color: root.textMuted
+                        font.pointSize: 8
+                        wrapMode: Text.WordWrap
+                        Layout.fillWidth: true
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                    }
+                }
+            }
+
+            // Phase 6 — Notifications summary
+            Rectangle {
+                visible: detailsExpanded && !root.notificationError && root.shouldShowNotificationBadge()
+                Layout.fillWidth: true
+                Layout.preferredHeight: notifSummaryContent.implicitHeight + (compactMode ? 8 : 10) * 2
+                radius: 12
+                color: Qt.alpha(root.textStrong, 0.035)
+                border.color: root.borderSoft
+
+                ColumnLayout {
+                    id: notifSummaryContent
+                    anchors.top: parent.top
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.margins: compactMode ? 8 : 10
+                    spacing: 4
+
+                    Controls.Label {
+                        text: "Notifications"
+                        color: root.textSoft
+                        font.pointSize: 9
+                        font.bold: true
+                    }
+
+                    Controls.Label {
+                        text: root.notificationLoading
+                            ? "Loading…"
+                            : (root.notificationDisabled()
+                                ? `${root.notificationTotal()} recent • disabled`
+                                : `${root.notificationTotal()} recent${root.notificationFailedCount() > 0 ? ` • ${root.notificationFailedCount()} failed` : ""}${root.notificationSuppressedCount() > 0 ? ` • ${root.notificationSuppressedCount()} suppressed` : ""}`)
+                        color: root.notificationBadgeColor()
+                        font.pointSize: compactMode ? 10 : 11
+                        font.bold: true
+                    }
+
+                    Controls.Label {
+                        text: root.latestNotificationTitle()
+                        color: root.textMuted
+                        font.pointSize: 8
+                        wrapMode: Text.WordWrap
+                        Layout.fillWidth: true
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                    }
+                }
+            }
+
+            // Phase 6 — Backend status (expanded mode)
+            Rectangle {
+                visible: detailsExpanded && root.shouldShowBackendStatus()
+                Layout.fillWidth: true
+                Layout.preferredHeight: backendStatusContent.implicitHeight + (compactMode ? 8 : 10) * 2
+                radius: 12
+                color: Qt.alpha(root.textStrong, 0.035)
+                border.color: root.borderSoft
+
+                ColumnLayout {
+                    id: backendStatusContent
+                    anchors.top: parent.top
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.margins: compactMode ? 8 : 10
+                    spacing: 4
+
+                    Controls.Label {
+                        text: "Backend Status"
+                        color: root.textSoft
+                        font.pointSize: 9
+                        font.bold: true
+                    }
+
+                    Controls.Label {
+                        text: root.backendStatusText()
+                        color: root.backendStatusColor()
+                        font.pointSize: compactMode ? 10 : 11
+                        font.bold: true
+                    }
+
+                    Controls.Label {
+                        text: root.lastSuccessfulRefreshAt > 0
+                            ? `Last refresh: ${new Date(root.lastSuccessfulRefreshAt * 1000).toLocaleTimeString(Qt.locale(), Locale.ShortFormat)}`
+                            : ""
+                        color: root.textMuted
+                        font.pointSize: 8
+                        Layout.fillWidth: true
+                    }
+                }
+            }
+
+            // Phase 6 — Open Dashboard action
+            Rectangle {
+                visible: detailsExpanded
+                Layout.fillWidth: true
+                Layout.preferredHeight: 36
+                radius: 12
+                color: Qt.alpha(root.accentColor, 0.08)
+                border.color: Qt.alpha(root.accentColor, 0.2)
+
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        Qt.openUrlExternally("http://127.0.0.1:3580")
+                    }
+                }
+
+                RowLayout {
+                    anchors.centerIn: parent
+                    spacing: 8
+
+                    Controls.Label {
+                        text: "Open Dashboard"
+                        color: root.accentColor
+                        font.pointSize: 10
+                        font.bold: true
+                    }
                 }
             }
 
@@ -1031,6 +1494,10 @@ PlasmoidItem {
                             enabled: root.fanControl().writeAllowed && !root.fanActionBusy
                             value: root.manualFanSpeedPreview
 
+                            Accessible.role: Accessible.Slider
+                            Accessible.name: "Manual Fan Speed"
+                            Accessible.description: "Sets the manual GPU fan speed percentage"
+
                             onMoved: {
                                 root.manualFanSpeedPreview = Math.round(value)
                             }
@@ -1089,7 +1556,15 @@ PlasmoidItem {
         compactMode: true
     }
 
-    fullRepresentation: DashboardView {
-        compactMode: false
+    fullRepresentation: Controls.ScrollView {
+        clip: true
+        contentWidth: parent.width
+        contentHeight: view.implicitHeight
+        
+        DashboardView {
+            id: view
+            width: parent.width
+            compactMode: parent.width < 340
+        }
     }
 }

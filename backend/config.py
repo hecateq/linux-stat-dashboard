@@ -25,6 +25,20 @@ from backend.constants import (
     GPU_FAN_SAFE_MAX_SPEED,
     FAN_PROFILE_SPEEDS,
     FAN_PROFILE_LABELS,
+    AUDIT_ROTATION_DEFAULT_ENABLED,
+    AUDIT_ROTATION_DEFAULT_MODE,
+    AUDIT_ROTATION_DEFAULT_MAX_BYTES,
+    AUDIT_ROTATION_DEFAULT_MAX_ENTRIES,
+    AUDIT_ROTATION_DEFAULT_KEEP_ARCHIVES,
+    NOTIFICATION_CATEGORIES,
+    NOTIFICATION_SEVERITIES,
+    NOTIFICATION_COOLDOWN_DEFAULT,
+    NOTIFICATION_QUIET_HOURS_START_DEFAULT,
+    NOTIFICATION_QUIET_HOURS_END_DEFAULT,
+    DEFAULT_NOTIFICATION_CONFIG,
+    HEALTH_TIMELINE_MAX_RECORDS,
+    HEALTH_TIMELINE_SLOW_COLLECTOR_THRESHOLD_MS,
+    DEFAULT_PERFORMANCE_CONFIG,
 )
 
 CONFIG_LOCK = threading.RLock()
@@ -246,6 +260,10 @@ def sanitize_config(candidate: Any) -> dict[str, Any]:
     widget_config["layout"] = str(widget_config.get("layout") or "normal").strip().lower()
     if widget_config["layout"] not in {"normal", "vertical"}:
         widget_config["layout"] = "normal"
+    widget_config["showHealthScore"] = bool(widget_config.get("showHealthScore", True))
+    widget_config["showAlertBadge"] = bool(widget_config.get("showAlertBadge", True))
+    widget_config["showNotificationBadge"] = bool(widget_config.get("showNotificationBadge", True))
+    widget_config["showBackendStatus"] = bool(widget_config.get("showBackendStatus", True))
     widget_config["cards"] = normalize_widget_cards(widget_config.get("cards"))
 
     alerts_config = merged["alerts"]
@@ -289,7 +307,141 @@ def sanitize_config(candidate: Any) -> dict[str, Any]:
             DEFAULT_CONFIG["automation"]["diskSpaceAlert"]["cooldownSeconds"],
         ),
     }
+    # Phase 7 — Automation UI preferences
+    automation_ui = automation_config.get("ui") if isinstance(automation_config.get("ui"), dict) else {}
+    automation_config["ui"] = {
+        "showSuggestions": bool(automation_ui.get("showSuggestions", DEFAULT_CONFIG["automation"]["ui"]["showSuggestions"])),
+        "showRecentHistory": bool(automation_ui.get("showRecentHistory", DEFAULT_CONFIG["automation"]["ui"]["showRecentHistory"])),
+    }
+
     merged["automation"] = automation_config
+
+    # Phase 5 — Notification policy
+    notification_config = merged.get("notifications")
+    if not isinstance(notification_config, dict):
+        notification_config = {}
+        merged["notifications"] = notification_config
+    notification_config["enabled"] = bool(notification_config.get("enabled",
+        DEFAULT_NOTIFICATION_CONFIG["notifications"]["enabled"]))
+
+    # Desktop notifications
+    desk = notification_config.get("desktop")
+    if not isinstance(desk, dict):
+        desk = {}
+        notification_config["desktop"] = desk
+    desk["enabled"] = bool(desk.get("enabled",
+        DEFAULT_NOTIFICATION_CONFIG["notifications"]["desktop"]["enabled"]))
+    desk["command"] = str(desk.get("command",
+        DEFAULT_NOTIFICATION_CONFIG["notifications"]["desktop"]["command"])).strip().lower()
+    if desk["command"] not in ("auto", "notify-send", "kdialog", "qdbus", "qdbus-qt6", "dbus-send", "disabled"):
+        desk["command"] = DEFAULT_NOTIFICATION_CONFIG["notifications"]["desktop"]["command"]
+    desk_min_sev = str(desk.get("minSeverity",
+        DEFAULT_NOTIFICATION_CONFIG["notifications"]["desktop"]["minSeverity"])).strip().lower()
+    desk["minSeverity"] = desk_min_sev if desk_min_sev in NOTIFICATION_SEVERITIES else "critical"
+
+    # Dashboard notifications
+    dash = notification_config.get("dashboard")
+    if not isinstance(dash, dict):
+        dash = {}
+        notification_config["dashboard"] = dash
+    dash["enabled"] = bool(dash.get("enabled",
+        DEFAULT_NOTIFICATION_CONFIG["notifications"]["dashboard"]["enabled"]))
+    dash_min_sev = str(dash.get("minSeverity",
+        DEFAULT_NOTIFICATION_CONFIG["notifications"]["dashboard"]["minSeverity"])).strip().lower()
+    dash["minSeverity"] = dash_min_sev if dash_min_sev in NOTIFICATION_SEVERITIES else "warning"
+
+    # Cooldown
+    notification_config["cooldownSeconds"] = clamp_int(
+        notification_config.get("cooldownSeconds"), 0, 86400,
+        DEFAULT_NOTIFICATION_CONFIG["notifications"]["cooldownSeconds"]
+    )
+
+    # Quiet hours
+    qh = notification_config.get("quietHours")
+    if not isinstance(qh, dict):
+        qh = {}
+        notification_config["quietHours"] = qh
+    qh["enabled"] = bool(qh.get("enabled",
+        DEFAULT_NOTIFICATION_CONFIG["notifications"]["quietHours"]["enabled"]))
+    raw_start = str(qh.get("start",
+        DEFAULT_NOTIFICATION_CONFIG["notifications"]["quietHours"]["start"])).strip()
+    raw_end = str(qh.get("end",
+        DEFAULT_NOTIFICATION_CONFIG["notifications"]["quietHours"]["end"])).strip()
+    # Validate HH:MM format
+    import re
+    time_pattern = re.compile(r"^\d{2}:\d{2}$")
+    qh["start"] = raw_start if time_pattern.match(raw_start) else NOTIFICATION_QUIET_HOURS_START_DEFAULT
+    qh["end"] = raw_end if time_pattern.match(raw_end) else NOTIFICATION_QUIET_HOURS_END_DEFAULT
+
+    # Categories
+    cats = notification_config.get("categories")
+    if not isinstance(cats, dict):
+        cats = {}
+        notification_config["categories"] = cats
+    for cat_name in NOTIFICATION_CATEGORIES:
+        if cat_name not in cats or not isinstance(cats.get(cat_name), bool):
+            cats[cat_name] = True
+
+    # Phase 4 — Audit rotation policy
+    audit_config = merged["audit"] if isinstance(merged.get("audit"), dict) else {}
+    rotation = audit_config.get("rotation") if isinstance(audit_config.get("rotation"), dict) else {}
+    audit_config["rotation"] = {
+        "enabled": bool(rotation.get("enabled", AUDIT_ROTATION_DEFAULT_ENABLED)),
+        "mode": str(rotation.get("mode", AUDIT_ROTATION_DEFAULT_MODE)).strip().lower()
+        if str(rotation.get("mode", AUDIT_ROTATION_DEFAULT_MODE)).strip().lower() in {"suggested", "manual", "automatic"}
+        else AUDIT_ROTATION_DEFAULT_MODE,
+        "maxBytes": clamp_int(rotation.get("maxBytes"), 1048576, 104857600, AUDIT_ROTATION_DEFAULT_MAX_BYTES),
+        "maxEntries": clamp_int(rotation.get("maxEntries"), 100, 50000, AUDIT_ROTATION_DEFAULT_MAX_ENTRIES),
+        "keepArchives": clamp_int(rotation.get("keepArchives"), 0, 50, AUDIT_ROTATION_DEFAULT_KEEP_ARCHIVES),
+    }
+    merged["audit"] = audit_config
+
+    # Phase 8 — History config
+    history_config = merged["history"] if isinstance(merged.get("history"), dict) else {}
+    history_metrics = history_config.get("metrics") if isinstance(history_config.get("metrics"), dict) else {}
+    history_config["metrics"] = {
+        "maxSamples": clamp_int(history_metrics.get("maxSamples"), 10, 10000, 720),
+        "retentionSeconds": clamp_int(history_metrics.get("retentionSeconds"), 60, 86400, 3600),
+        "sizeWarningBytes": clamp_int(history_metrics.get("sizeWarningBytes"), 1048576, 104857600, 5242880),
+    }
+    merged["history"] = history_config
+
+    # Phase 8 — Alerts config extensions (backward-compatible)
+    alerts_config["maxRecords"] = clamp_int(alerts_config.get("maxRecords"), 10, 10000, 500)
+    alerts_config["resolvedRetentionDays"] = clamp_int(alerts_config.get("resolvedRetentionDays"), 1, 365, 7)
+
+    # Phase 8 — Notifications config extensions
+    notification_config["maxRecords"] = clamp_int(notification_config.get("maxRecords"), 10, 10000, 500)
+
+    # Phase 8 — Automation config extensions
+    automation_config["maxRecords"] = clamp_int(automation_config.get("maxRecords"), 10, 10000, 500)
+    merged["automation"] = automation_config
+
+    # Phase 10 — Metrics Performance config
+    perf_config = merged.get("performance")
+    if not isinstance(perf_config, dict):
+        perf_config = {}
+        merged["performance"] = perf_config
+    perf_config["slowCollectorThresholdMs"] = clamp_int(
+        perf_config.get("slowCollectorThresholdMs"),
+        100, 30000, HEALTH_TIMELINE_SLOW_COLLECTOR_THRESHOLD_MS,
+    )
+    perf_config["metricsPerformanceEnabled"] = bool(
+        perf_config.get("metricsPerformanceEnabled",
+            DEFAULT_PERFORMANCE_CONFIG["performance"]["metricsPerformanceEnabled"])
+    )
+
+    # Phase 10 — Health Timeline config
+    ht_config = merged.get("healthTimeline")
+    if not isinstance(ht_config, dict):
+        ht_config = {}
+        merged["healthTimeline"] = ht_config
+    ht_config["enabled"] = bool(ht_config.get("enabled",
+        DEFAULT_PERFORMANCE_CONFIG["healthTimeline"]["enabled"]))
+    ht_config["maxRecords"] = clamp_int(
+        ht_config.get("maxRecords"),
+        10, 10000, HEALTH_TIMELINE_MAX_RECORDS,
+    )
 
     return merged
 

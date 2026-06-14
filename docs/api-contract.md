@@ -1,7 +1,9 @@
 # API Contract
 
 **Project root:** `/home/berkay/Masaüstü/Projeler/LinuxStatusProjem`
-**Generated:** 2026-06-01 — **Phase 1 — Contract & Documentation Stabilization**
+**Generated:** 2026-06-01 — **Phase 10 — Metrics Engine Performance & System Health Timeline**
+
+> **Phase 9 Note:** No new API endpoints or API shape changes were introduced in Phase 9. All changes are limited to frontend HTML/CSS/JS restructuring, UX improvements, accessibility, and test expansion. The backend config contract, endpoint signatures, and response shapes are unchanged.
 **Generator:** API Contract Manager agent
 
 Bu doküman, backend Python HTTP sunucusu (`backend/server.py`) ile frontend tüketiciler (web dashboard `static/app.js`, Plasma widget `plasmoid/.../main.qml`, test suite `tests/test_monitoring_wave.py`) arasındaki API sözleşmesini tanımlar.
@@ -85,7 +87,7 @@ Bu doküman, backend Python HTTP sunucusu (`backend/server.py`) ile frontend tü
 
 **Önemli field'lar:**
 | Field | Tip | Açıklama |
-|---|---|---|
+|:---|---|---|
 | `meta.hostname` | string | Makine adı |
 | `meta.refreshSeconds` | number | UI'ın refresh interval'ı (config'den) |
 | `overview.healthScore` | number | 0–100 health score |
@@ -96,6 +98,8 @@ Bu doküman, backend Python HTTP sunucusu (`backend/server.py`) ile frontend tü
 | `fanControl` | object | Fan state snapshot (detaylı field'lar için aşağıya bak) |
 | `automation` | object | Kural motoru durumu |
 | `ping` | object | `available`, `targets[]`, `summary{count,reachable,unreachable}` |
+| `collectorPerformance` | object (Phase 10) | `generatedAt`, `totalDurationMs`, `slowCollectorThresholdMs`, `collectors[]`, `slowCollectors[]`, `failedCollectors[]` — her collector için timing ve durum |
+| `cacheStatus` | object (Phase 10) | `ping` ve `hostOverview` için cache bilgisi: `{cached, cacheAgeSeconds, cacheTtlSeconds}` |
 
 **Hata formatı:** Standart (500 Internal Server Error durumunda HTML dönebilir — `SimpleHTTPRequestHandler` davranışı)
 
@@ -867,13 +871,27 @@ Bu doküman, backend Python HTTP sunucusu (`backend/server.py`) ile frontend tü
 {
   "expanded": false,
   "layout": "normal | vertical",
+  "showHealthScore": true,
+  "showAlertBadge": true,
+  "showNotificationBadge": true,
+  "showBackendStatus": true,
   "cards": ["summary", "cpu", "memory", "gpu", "disk", "fan_control", "status"]
 }
 ```
 
 - `expanded` varsayılan: `false`.
+- `showHealthScore`, `showAlertBadge`, `showNotificationBadge`, `showBackendStatus`: Varsayılan `true`. Widget'ın health score, alert badge, notification badge ve backend durumu göstermesini kontrol eder. Eski config'lerde bu alanlar yoksa varsayılan `true` olarak kabul edilir.
 - `cards` aynı normalizasyon kurallarına tabidir.
 - Widget'ın compact/full representation'ı `expanded` alanına bağlıdır.
+
+**Phase 6 — Widget Sync & Compact Status Center**: Widget artık aşağıdaki ek bilgileri gösterir:
+- **Health Score**: 0-100 skor, status (good/warning/critical) ve kısa özet
+- **Alert Badge**: `phase2Alerts` üzerinden aktif alert sayısı, kritik/uyarı ayrımı, en kritik alert başlığı
+- **Notification Badge**: `GET /api/notifications?limit=20` üzerinden toplam bildirim sayısı, failed/suppressed sayıları, en son bildirim başlığı
+- **Backend Durumu**: Backend online/offline, son başarılı refresh zamanı, degrade mesajı
+- **Open Dashboard**: `Qt.openUrlExternally("http://127.0.0.1:3580")` ile dashboard'u açar
+- Backend offline iken fan kontrolleri devre dışı bırakılır
+- Tüm badge'ler widget config (`showHealthScore`, `showAlertBadge`, `showNotificationBadge`, `showBackendStatus`) ile kapatılabilir
 
 ---
 
@@ -1104,6 +1122,7 @@ Bu doküman, backend Python HTTP sunucusu (`backend/server.py`) ile frontend tü
 | `GET /api/metrics` | `requestMetrics()` → `root.metrics = JSON.parse(...)` | Ana polling (5 sn) |
 | `POST /api/fan-control` | `applyFanAction()` | Profil/slider action |
 | `POST /api/config` | `setWidgetExpanded()` | Widget expanded state toggle |
+| `GET /api/notifications?limit=20` | `requestNotifications()` → `root.notificationData` | Notification badge polling (15 sn) |
 
 **Kullanılan metric field'ları:**
 - `metrics.temperatures` → `bestCpuTemp()`, `temperatures()`
@@ -1112,12 +1131,32 @@ Bu doküman, backend Python HTTP sunucusu (`backend/server.py`) ile frontend tü
 - `metrics.gpus` → `primaryGpu()`
 - `metrics.memory` → `ramPercent()`, `swapPercent()`
 - `metrics.topProcesses` → `topProcesses()`
-- `metrics.health` → `overallLevel()`
+- `metrics.health` → `overallLevel()`, `healthScoreValue()`, `healthScoreStatus()`, `healthScoreSummary()`
+- `metrics.health.score` → Health score 0-100
+- `metrics.health.status` → `excellent`, `good`, `warning`, `critical`
+- `metrics.phase2Alerts` → `activeAlerts()`, `activeAlertCount()`, `criticalAlertCount()`, `warningAlertCount()`, `mostRecentAlertTitle()`
 - `metrics.alerts` → `alerts()`
 - `metrics.notes` → `notes()`
 - `metrics.overview` → `uptimeText()`, `loadText()`
+- `metrics.overview.healthScore` → overview health score
 - `metrics.meta` → `hostnameText()`, `updatedText()`
-- `metrics.config.widget` → `widgetConfig()`, `widgetExpanded()`, `isCardVisible()`, `isVerticalLayout()`
+- `metrics.config.widget` → `widgetConfig()`, `widgetExpanded()`, `isCardVisible()`, `isVerticalLayout()`, `shouldShowHealthScore()`, `shouldShowAlertBadge()`, `shouldShowNotificationBadge()`, `shouldShowBackendStatus()`
+
+**Kullanılan notification field'ları (GET /api/notifications):**
+- `summary.total` → `notificationTotal()`
+- `summary.failed` → `notificationFailedCount()`
+- `summary.suppressed` → `notificationSuppressedCount()`
+- `items[0].title` → `latestNotificationTitle()`
+- `policy.enabled` → `notificationDisabled()`
+
+**Phase 6 — Widget Sync Features:**
+- Health score chip (compact) + health summary card (expanded)
+- Active alert badge chip (compact) + alert summary card (expanded)
+- Notification badge chip (compact) + notification summary card (expanded)
+- Backend online/offline tracking with friendly status text
+- Open Dashboard button using `Qt.openUrlExternally`
+- Backend offline → fan controls disabled
+- Widget config keys for feature visibility toggles
 
 ---
 
@@ -1448,7 +1487,298 @@ Yeni kart ID'leri:
 
 ---
 
-### Frontend Consumers (Phase 3)
+#---
+
+## PHASE 4 — AUTOMATION & AUDIT CONTROL CENTER
+
+### GET /api/automation
+
+**Amaç:** Automation rule registry, status, ve recent automation history'yi döndürür. Read-only endpoint.
+
+**Request query:**
+| Param | Tip | Varsayılan | Açıklama |
+|---|---|---|---|
+| `historyLimit` | int | 20 | Maksimum history event sayısı (max 200) |
+
+**Response (200 OK):**
+```json
+{
+  "generatedAt": 1717000000,
+  "summary": {
+    "totalRules": 6,
+    "enabled": 5,
+    "blocked": 1,
+    "suggestions": 0
+  },
+  "rules": [
+    {
+      "id": "audit_log_rotation",
+      "label": "Audit log rotation",
+      "category": "maintenance",
+      "enabled": false,
+      "mode": "suggested",
+      "status": "disabled",
+      "lastRunAt": null,
+      "lastResult": "disabled",
+      "lastMessage": "Audit log rotation is disabled.",
+      "nextEligibleAt": null,
+      "cooldownSeconds": 86400,
+      "safeToRun": false,
+      "requiresLocalhost": true,
+      "description": "Archive and rotate the audit log.",
+      "blockedReason": "Risky action — must be explicitly enabled by the user."
+    }
+  ],
+  "recentHistory": []
+}
+```
+
+**Automation Registry Rules:**
+| Rule ID | Kategori | Varsayılan Enabled | Riskli |
+|---|---|---|---|
+| `audit_log_rotation` | maintenance | false | Evet |
+| `alert_history_retention` | maintenance | true | Hayır |
+| `metric_history_retention` | maintenance | true | Hayır |
+| `doctor_issue_detection` | monitoring | true | Hayır |
+| `audit_log_size_warning` | monitoring | true | Hayır |
+| `history_size_warning` | monitoring | true | Hayır |
+
+**Rule Model:**
+| Alan | Tip | Açıklama |
+|---|---|---|
+| `id` | string | Benzersiz rule ID |
+| `label` | string | İnsan tarafından okunabilir etiket |
+| `category` | string | `maintenance`, `monitoring` |
+| `enabled` | bool | Rule aktif mi? |
+| `mode` | string | `suggested`, `manual`, `automatic` |
+| `status` | string | `idle`, `active`, `disabled`, `suggested`, `warning`, `cooldown` |
+| `lastRunAt` | int/null | Son çalıştırma zamanı |
+| `lastResult` | string | Son sonuç |
+| `lastMessage` | string | Son durum mesajı |
+| `nextEligibleAt` | int/null | Bir sonraki uygun zaman |
+| `cooldownSeconds` | int | Cooldown süresi |
+| `safeToRun` | bool | Şu anda çalıştırılabilir mi? |
+| `requiresLocalhost` | bool | Localhost gerektirir mi? |
+| `description` | string | Açıklama |
+| `blockedReason` | string/null | Engelliyse nedeni |
+
+### POST /api/automation/action
+
+**Amaç:** Automation rule action'larını çalıştırır. Yalnızca `audit_log_rotation` + `run_now` desteklenir.
+
+**Güvenlik sınırı:** `is_local_client()` — yalnızca loopback.
+
+**Request body:**
+```json
+{
+  "ruleId": "audit_log_rotation",
+  "action": "run_now"
+}
+```
+
+**Response (200 OK):**
+```json
+{
+  "ok": true,
+  "message": "Audit log rotated successfully. Archive: actions-1717000000.log (1024 bytes).",
+  "details": {
+    "archiveName": "actions-1717000000.log",
+    "archiveSizeBytes": 1024
+  }
+}
+```
+
+**Hata (400 Bad Request):**
+```json
+{"ok": false, "message": "Unknown rule: invalid_rule. Only 'audit_log_rotation' is supported."}
+```
+
+**Hata (403 Forbidden):**
+```json
+{"ok": false, "message": "Automation actions are restricted to localhost clients."}
+```
+
+### GET /api/audit-log/search
+
+**Amaç:** Audit log kayıtlarını arar/filtreler. Mevcut `/api/audit-log` endpoint'ini değiştirmez.
+
+**Request query:**
+| Param | Tip | Varsayılan | Açıklama |
+|---|---|---|---|
+| `limit` | int | 50 | Maksimum kayıt sayısı (max 200) |
+| `type` | string | (yok) | Action türü filtresi (örn. `fan_mode_change`) |
+| `severity` | string | (yok) | Result/severity filtresi (örn. `success`, `failure`) |
+| `q` | string | (yok) | Case-insensitive metin araması |
+| `since` | int | (yok) | Unix timestamp — bu tarihten sonraki kayıtlar |
+
+**Response (200 OK):**
+```json
+{
+  "generatedAt": 1717000000,
+  "summary": {
+    "matched": 10,
+    "returned": 5,
+    "truncated": true
+  },
+  "query": {
+    "limit": 5,
+    "type": "fan_mode_change",
+    "severity": null,
+    "q": null,
+    "since": null
+  },
+  "items": [
+    {
+      "ts": 1717000000,
+      "time": "2026-05-30 12:00:00",
+      "actor": "system",
+      "action": "fan_mode_change",
+      "result": "success",
+      "message": "Rotated audit log.",
+      "payload": {"archiveName": "actions-1717000000.log"}
+    }
+  ]
+}
+```
+
+**Güvenlik sınırı:** Ham komut çıktısı veya tam audit body içermez. Payload alanları uzunsa truncate edilir.
+
+### Automation History Persistence
+
+**Storage path:** `~/.local/share/linux-status-dashboard/automation-history.jsonl`
+
+**Event Model:**
+| Alan | Tip | Açıklama |
+|---|---|---|
+| `id` | string | UUID |
+| `ruleId` | string | Rule ID |
+| `timestamp` | int | Event zamanı |
+| `type` | string | `suggested`, `manual_run`, `automatic_run`, `blocked`, `failed` |
+| `severity` | string | `info`, `warning`, `critical` |
+| `title` | string | Kısa başlık |
+| `message` | string | Detay |
+| `result` | string | `skipped`, `success`, `failed`, `blocked` |
+| `reason` | string/null | Başarısızlık/engel nedeni |
+| `metadata` | object | Events metadata |
+
+**Maksimum kayıt:** 500 (eski kayıtlar otomatik temizlenir)
+
+### Audit Rotation Policy Config
+
+**Config path:** `~/.config/linux-status-dashboard/config.json` → `config.audit.rotation`
+
+```json
+{
+  "audit": {
+    "rotation": {
+      "enabled": false,
+      "mode": "suggested",
+      "maxBytes": 10485760,
+      "maxEntries": 5000,
+      "keepArchives": 5
+    }
+  }
+}
+```
+
+| Alan | Tip | Varsayılan | Açıklama |
+|---|---|---|---|
+| `enabled` | bool | false | Rotasyon etkin mi? |
+| `mode` | string | `suggested` | `suggested`, `manual`, `automatic` |
+| `maxBytes` | int | 10485760 (10MB) | Maksimum byte limiti |
+| `maxEntries` | int | 5000 | Maksimum entry limiti |
+| `keepArchives` | int | 5 | Saklanacak arşiv sayısı |
+
+### GET /api/snapshot (Phase 4 additions)
+
+Mevcut snapshot response'una aşağıdaki isteğe bağlı alanlar eklenmiştir:
+
+| Field | Açıklama |
+|---|---|
+| `automationSummary` | `{totalRules, enabled, blocked, suggestions}` |
+| `auditSearchSummary` | `{available, totalApproxBytes, entries}` |
+| `auditRotationPolicySummary` | `{enabled, mode, maxBytes, maxEntries, keepArchives}` |
+
+### config.dashboard Contract (Phase 4 additions)
+
+Yeni kart ID'leri:
+
+| Kart ID | Açıklama |
+|---|---|
+| `automation_control_center` | Automation Control Center paneli |
+| `audit_explorer` | Audit Explorer paneli |
+
+### Audit Log Search Model
+
+| Alan | Tip | Açıklama |
+|---|---|---|
+| `generatedAt` | int | Yanıt oluşturulma zamanı |
+| `summary.matched` | int | Eşleşen toplam kayıt sayısı |
+| `summary.returned` | int | Döndürülen kayıt sayısı |
+| `summary.truncated` | bool | Sonuçlar kesildi mi? |
+| `query` | object | Kullanılan sorgu parametreleri |
+| `items[].ts` | int | Timestamp |
+| `items[].actor` | string | İşlemi yapan |
+| `items[].action` | string | İşlem türü |
+| `items[].result` | string | Sonuç |
+| `items[].message` | string | Mesaj (250 karakterle sınırlı) |
+| `items[].payload` | object/null | Özetlenmiş payload |
+
+### Dashboard Automation Control Center
+
+Web dashboard'da `automation_control_center` paneli:
+- Rule sayısı, enabled/disabled/blocked/suggestions sayıları
+- Her rule için status, lastRun, blockedReason, cooldown
+- `audit_log_rotation` için `Run rotation` butonu (yalnızca safeToRun=true ise)
+- Recent automation history listesi
+
+### Dashboard Audit Explorer
+
+Web dashboard'da `audit_explorer` paneli:
+- Search input (`q`)
+- Type filter (`type`)
+- Severity filter (`severity`)
+- Limit kontrolü
+- Search butonu ve debounced input
+- Sonuç listesi ve rotation status
+
+### Security Boundaries (Phase 4)
+
+| Sınır | Mekanizma | Endpoint'ler |
+|---|---|---|
+| Loopback-only writes | `is_local_client()` | `POST /api/automation/action` |
+| Risky action default disabled | `is_risky=True` + `enabled=False` | Registry'de `audit_log_rotation` |
+| No process kill/restart/cleanup | Registry'de bu action'lar yok | Registry |
+| No raw command output | `payload` summarize/truncate | `GET /api/audit-log/search` |
+
+### Automation History Storage
+
+**Path:** `~/.local/share/linux-status-dashboard/automation-history.jsonl`
+**Format:** JSONL (her satır bir JSON event)
+**Max records:** 500
+**Corrupt lines:** Sessizce atlanır
+**Survives restart:** Dosya disk'te persist edilir, sunucu başlangıcında yüklenir
+
+### Frontend Consumers (Phase 4)
+
+| Endpoint | Consumer Fonksiyon | Kullanım |
+|---|---|---|
+| `GET /api/automation` | `renderAutomationControlCenter(data)` | Paralel fetch |
+| `GET /api/audit-log/search` | `renderAuditExplorer(data)` | Search butonu / debounce |
+| `POST /api/automation/action` | `performAuditLogRotation()` | Run rotation butonu |
+
+### Known Uncertainties (Phase 4)
+
+1. **Automation history UUID:** Event ID'ler UUID olarak üretilir. Deterministik değildir.
+2. **Audit search payload:** Tam audit body'leri döndürülmez, özetlenir. Payload field'ları 200 karakterle sınırlıdır.
+3. **Audit rotation risky:** Varsayılan olarak disabled. Kullanıcı config'den enable etmelidir.
+4. **POST /api/automation/action:** Yalnızca `audit_log_rotation` + `run_now` desteklenir. Gelecekte ek rule'lar eklenebilir.
+5. **Automation history JSONL:** Belleğe yüklenmez, her `build_automation_payload_v2()` çağrısında disk'ten okunur.
+6. **Debounce:** Audit explorer input'ları 600ms debounce ile arar. Çok hızlı yazımlarda backend'e gereksiz istek gitmez.
+
+---
+
+## Frontend Consumers (Phase 3)
 
 | Endpoint | Consumer Fonksiyon | Kullanım |
 |---|---|---|
@@ -1689,10 +2019,979 @@ Risk değerlendirme kuralları:
 
 ---
 
+## PHASE 5 — NOTIFICATION & RESPONSE CENTER
+
+### Notification Policy Config
+
+**Config path:** `~/.config/linux-status-dashboard/config.json` → `config.notifications`
+
+```json
+{
+  "notifications": {
+    "enabled": false,
+    "desktop": {
+      "enabled": false,
+      "command": "auto",
+      "minSeverity": "critical"
+    },
+    "dashboard": {
+      "enabled": true,
+      "minSeverity": "warning"
+    },
+    "cooldownSeconds": 900,
+    "quietHours": {
+      "enabled": false,
+      "start": "23:00",
+      "end": "07:00"
+    },
+    "categories": {
+      "cpu": true, "memory": true, "disk": true, "gpu": true,
+      "fan": true, "service": true, "host": true, "system": true
+    }
+  }
+}
+```
+
+| Alan | Tip | Varsayılan | Açıklama |
+|---|---|---|---|
+| `enabled` | bool | false | Notification sistemi etkin mi? |
+| `desktop.enabled` | bool | false | Desktop bildirimleri etkin mi? |
+| `desktop.command` | string | `auto` | `auto`, `notify-send`, `kdialog`, `qdbus`, `dbus-send`, `disabled` |
+| `desktop.minSeverity` | string | `critical` | Desktop bildirimi için minimum severity |
+| `dashboard.enabled` | bool | true | Dashboard bildirimleri etkin mi? |
+| `dashboard.minSeverity` | string | `warning` | Dashboard bildirimi için minimum severity |
+| `cooldownSeconds` | int | 900 | Aynı dedupeKey için cooldown süresi |
+| `quietHours.enabled` | bool | false | Sessiz saatler etkin mi? |
+| `quietHours.start` | string | `23:00` | Sessiz saat başlangıcı (HH:SS) |
+| `quietHours.end` | string | `07:00` | Sessiz saat bitişi (HH:SS) |
+| `categories.*` | bool | true | Her kategori için bildirim etkin/devre dışı |
+
+### GET /api/notifications
+
+**Amaç:** Bildirim geçmişini, policy durumunu, capability bilgisini döndürür. Read-only endpoint.
+
+**Request query:**
+| Param | Tip | Varsayılan | Açıklama |
+|---|---|---|---|
+| `status` | string | (tümü) | `queued`, `sent`, `suppressed`, `failed`, `dismissed`, `snoozed` |
+| `severity` | string | (tümü) | `info`, `warning`, `critical` |
+| `limit` | int | 50 | Maksimum kayıt sayısı (max 200) |
+
+**Response (200 OK):**
+```json
+{
+  "generatedAt": 1717000000,
+  "summary": {"total": 10, "sent": 5, "suppressed": 2, "failed": 1, "dismissed": 1, "snoozed": 1, "queued": 0},
+  "policy": {
+    "enabled": false,
+    "desktop": {"enabled": false, "command": "auto", "minSeverity": "critical"},
+    "dashboard": {"enabled": true, "minSeverity": "warning"},
+    "cooldownSeconds": 900,
+    "quietHours": {"enabled": false, "start": "23:00", "end": "07:00"},
+    "categories": {"cpu": true, ...}
+  },
+  "capabilities": {
+    "desktopNotifications": {
+      "available": true,
+      "status": "available",
+      "provider": "notify-send",
+      "reason": ""
+    }
+  },
+  "items": [
+    {
+      "id": "uuid",
+      "alertId": "high_cpu",
+      "dedupeKey": "high_cpu|300",
+      "category": "system",
+      "severity": "warning",
+      "title": "CPU usage is elevated",
+      "message": "Total CPU activity is 85.0%.",
+      "channel": "dashboard",
+      "status": "sent",
+      "createdAt": 1717000000,
+      "sentAt": 1717000000,
+      "lastSeenAt": null,
+      "suppressedReason": null,
+      "cooldownUntil": 1717000900,
+      "metadata": {}
+    }
+  ]
+}
+```
+
+### POST /api/notifications/action
+
+**Amaç:** Bildirim aksiyonlarını yönetir (dismiss, snooze, mark_read). Localhost-only.
+
+**Güvenlik sınırı:** `is_local_client()` — yalnızca loopback.
+
+**Request body:**
+```json
+{
+  "notificationId": "uuid",
+  "action": "dismiss|snooze|mark_read",
+  "durationSeconds": 3600
+}
+```
+
+- `durationSeconds`: Yalnızca `snooze` için. 60–86400 arası clamp. Varsayılan 3600.
+
+**Response (200 OK):**
+```json
+{
+  "ok": true,
+  "message": "Notification dismiss completed.",
+  "notification": { /* güncellenmiş notification record */ }
+}
+```
+
+**Hata (400 Bad Request):**
+```json
+{"ok": false, "message": "Unknown action: invalid. Supported: dismiss, snooze, mark_read."}
+{"ok": false, "message": "Notification 'notfound' not found."}
+```
+
+**Hata (403 Forbidden):**
+```json
+{"ok": false, "message": "Notification actions are restricted to localhost clients."}
+```
+
+### POST /api/notifications/test
+
+**Amaç:** Test bildirimi gönderir. Localhost-only.
+
+**Güvenlik sınırı:** `is_local_client()` — yalnızca loopback.
+
+**Request body:**
+```json
+{
+  "channel": "dashboard|desktop",
+  "severity": "info|warning|critical",
+  "title": "Test notification",
+  "message": "This is a test notification."
+}
+```
+
+- `title`: 120 karakterle sınırlı.
+- `message`: 500 karakterle sınırlı.
+
+**Response (200 OK):**
+```json
+{
+  "ok": true,
+  "message": "Test notification sent via dashboard.",
+  "notification": { /* notification record */ }
+}
+```
+
+**Hata (503 Service Unavailable — desktop provider yoksa):**
+```json
+{
+  "ok": false,
+  "message": "Desktop notification provider is not available: ...",
+  "capabilities": {"desktopNotifications": {"available": false, ...}}
+}
+```
+
+**Hata (403 Forbidden):**
+```json
+{"ok": false, "message": "Notification test is restricted to localhost clients."}
+```
+
+### Notification Capability Detection
+
+`GET /api/diagnostics` içinde `capabilities.desktopNotifications` alanı:
+
+```json
+{
+  "available": true,
+  "status": "available|unavailable|disabled",
+  "provider": "notify-send|kdialog|qdbus|qdbus-qt6|dbus-send|null",
+  "reason": "Açıklama"
+}
+```
+
+### Notification History Persistence
+
+**Storage:** `~/.local/share/linux-status-dashboard/notifications.jsonl` (JSONL)
+**Max records:** 500
+**Corrupt lines:** Sessizce atlanır
+**Survives restart:** Dosya disk'te persist edilir, sunucu başlangıcında `load_notification_history_from_disk()` ile yüklenir
+
+### Notification Model
+
+| Alan | Tip | Açıklama |
+|---|---|---|
+| `id` | string | UUID |
+| `alertId` | string | Kaynak alert ID |
+| `dedupeKey` | string | Deduplication anahtarı |
+| `category` | string | `cpu`, `memory`, `disk`, `gpu`, `fan`, `service`, `host`, `system` |
+| `severity` | string | `info`, `warning`, `critical` |
+| `title` | string | Başlık (200 karakter) |
+| `message` | string | Mesaj (500 karakter) |
+| `channel` | string | `dashboard`, `desktop` |
+| `status` | string | `queued`, `sent`, `suppressed`, `failed`, `dismissed`, `snoozed` |
+| `createdAt` | int | Oluşturulma zamanı |
+| `sentAt` | int/null | Gönderilme zamanı |
+| `lastSeenAt` | int/null | Son görülme/aksiyon zamanı |
+| `suppressedReason` | string/null | Bastırma nedeni |
+| `cooldownUntil` | int | Cooldown bitiş zamanı |
+| `metadata` | object | Ek bilgiler (source, value, threshold, unit) |
+
+### Notification Dispatcher
+
+Alert-based notification dispatch mantığı:
+
+1. **Severity filter:** Bildirim, channel'ın `minSeverity` eşiğinin altındaysa suppress
+2. **Category filter:** Kategori devre dışıysa suppress
+3. **Quiet hours:** Aktifse suppress
+4. **Cooldown/dedupe:** Aynı `dedupeKey` içinde `cooldownSeconds` varsa suppress
+5. **Desktop provider:** Kullanılamıyorsa `failed` statüsü (backend çökmez)
+6. **Title/message clamping:** Title max 200, message max 500 karakter
+
+**Desteklenen desktop notification provider'ları:**
+| Provider | Komut |
+|---|---|
+| notify-send | `notify-send --urgency <level> --app-name "Linux Status Dashboard" <title> <message>` |
+| kdialog | `kdialog --title "Linux Status Dashboard" --passivepopup <message> 10` |
+| qdbus / qdbus-qt6 | DBus Notifications API |
+| dbus-send | DBus Notifications API |
+
+**Provider keşif sırası:** `notify-send` → `kdialog` → `qdbus` → `qdbus-qt6` → `dbus-send`
+
+### Notification Actions & Alert Response State
+
+| Action | Etki | Audit kaydı |
+|---|---|---|
+| `dismiss` | `status` → `dismissed`, `lastSeenAt` güncellenir | `notification_action` |
+| `snooze` | `status` → `snoozed`, `cooldownUntil` güncellenir | `notification_action` |
+| `mark_read` | `status` → `dismissed` (eğer dismiss/snooze değilse), `lastSeenAt` güncellenir | `notification_action` |
+
+### GET /api/snapshot (Phase 5 additions)
+
+Mevcut snapshot response'una aşağıdaki alanlar eklenmiştir:
+
+| Field | Açıklama |
+|---|---|
+| `notificationSummary` | `{total, active, sent, suppressed, failed, dismissed, snoozed}` |
+| `notificationCapabilitySummary` | `{desktopNotifications: {available, status, provider, reason}}` |
+| `quietHoursSummary` | `{enabled, start, end}` |
+
+### Desktop Provider Fallback
+
+1. `desktop.command = "auto"`: Sırasıyla `notify-send`, `kdialog`, `qdbus`, `qdbus-qt6`, `dbus-send` dener
+2. `desktop.command = "disabled"`: Desktop bildirimleri tamamen devre dışı
+3. `desktop.command = "notify-send"`: Yalnızca `notify-send` kullanılır
+4. Eğer seçilen/provider bulunamazsa: `status = "unavailable"`, `reason` açıklamasıyla birlikte
+
+### Security Boundaries (Phase 5)
+
+| Sınır | Mekanizma | Endpoint'ler |
+|---|---|---|
+| Loopback-only writes | `is_local_client()` | `POST /api/notifications/action`, `POST /api/notifications/test` |
+| No shell injection | Safe arg list (`run_process()`), `shell=True` yok | Tüm desktop notify provider'ları |
+| Desktop notification default off | `desktop.enabled = False` (varsayılan) | Config |
+| No process kill/restart/cleanup | Notification action'ları yalnızca bildirim state'i değiştirir | `POST /api/notifications/action` |
+| Title/message length clamp | Title max 120 (test) / 200 (dispatch), message max 500 | Tüm notification dispatch'leri |
+| Unknown action safe error | `handle_notification_action` bilinmeyen action'ları reddeder | `POST /api/notifications/action` |
+| Unknown notificationId safe error | `handle_notification_action` bulunamayan ID'ler için safe error | `POST /api/notifications/action` |
+
+### Dashboard Notification Center
+
+Web dashboard'da `notification_center` paneli:
+- Policy summary (enabled/disabled badge, desktop/dashboard channel, cooldown, categories)
+- Desktop capability (provider detect, status badge)
+- Notification counts (total, sent, suppressed, failed, dismissed, snoozed)
+- Quiet hours & cooldown info
+- Test notification controls (title, message, severity, channel, send button)
+- Recent notification list with dismiss/snooze action buttons
+- Graceful fallback on fetch error
+
+### Frontend Consumers (Phase 5)
+
+| Endpoint | Consumer Fonksiyon | Kullanım |
+|---|---|---|
+| `GET /api/notifications?limit=50` | `renderNotificationCenter(data)` | Paralel fetch (5sn) |
+| `POST /api/notifications/action` | `performNotificationAction(id, action, duration)` | Dismiss/snooze butonları |
+| `POST /api/notifications/test` | Test notification butonu | Kullanıcı testi |
+
+### Files Changed (Phase 5)
+
+| Dosya | Değişiklik |
+|---|---|
+| `backend/constants.py` | Yeni sabitler: `NOTIFICATIONS_LOG_PATH`, `NOTIFICATION_MAX_RECORDS`, `NOTIFICATION_COOLDOWN_DEFAULT`, `DEFAULT_NOTIFICATION_CONFIG`, notification severity/status/channel/category sabitleri. Yeni kart ID `notification_center` eklendi. |
+| `backend/config.py` | `sanitize_config()` fonksiyonuna notification config sanitization eklendi (enabled/disabled, desktop/dashboard channel, minSeverity, cooldown, quietHours, categories). |
+| `backend/automation.py` | Yeni fonksiyonlar: `load_notification_history_from_disk()`, `_write_notification_record()`, `_rewrite_notification_history()`, `detect_desktop_notification_provider()`, `_is_in_quiet_hours()`, `_should_suppress_notification()`, `dispatch_notification()`, `_send_desktop_notification()`, `handle_notification_action()`, `build_notification_payload()`, `build_notification_summary()`. |
+| `backend/server.py` | Yeni API endpoint'leri: `GET /api/notifications`, `POST /api/notifications/action`, `POST /api/notifications/test`. `build_capability_matrix()` fonksiyonuna `desktopNotifications` yeteneği eklendi. `build_snapshot_payload()` snapshot'ına `notificationSummary`, `notificationCapabilitySummary`, `quietHoursSummary` alanları eklendi. `main()` fonksiyonuna `load_notification_history_from_disk()` çağrısı eklendi. |
+| `static/index.html` | Yeni panel: `notification_center`. Yeni kart toggle: `notification_center`. |
+| `static/app.js` | Yeni fonksiyonlar: `renderNotificationCenter()`, `performNotificationAction()`, `loadNotifications()`. Yeni event handler: test bildirimi butonu. Refresh döngüsüne notification fetch eklendi. |
+| `tests/test_monitoring_wave.py` | 36 yeni test. |
+| `docs/api-contract.md` | **GÜNCELLENDİ** — Phase 5 eklemeleri. |
+| `README.md` | **GÜNCELLENDİ** — Phase 5 bilgisi eklendi. |
+| `docs/system-overview.md` | **GÜNCELLENDİ** — Phase 5 bilgisi eklendi. |
+
+### Test Coverage (Phase 5)
+
+36 yeni test:
+
+| Test | Açıklama |
+|---|---|
+| `test_notification_config_sanitize_old_config` | Eski config'de notifications anahtarı yoksa varsayılanlar |
+| `test_notification_config_desktop_disabled_default` | Desktop varsayılan disabled |
+| `test_notification_config_invalid_severity_fallback` | Geçersiz minSeverity → varsayılana düşer |
+| `test_notification_config_quiet_hours_invalid_fallback` | Geçersiz quiet hours formatı → varsayılana düşer |
+| `test_notification_config_category_defaults` | Tüm kategoriler varsayılan True |
+| `test_notification_capability_notify_send_available` | notify-send varsa available |
+| `test_notification_capability_no_provider_unavailable` | Provider yoksa unavailable |
+| `test_notification_capability_shape` | Response shape |
+| `test_notification_history_write_and_read` | JSONL yazma/okuma |
+| `test_notification_history_corrupt_line_skipped` | Bozuk satır atlanır |
+| `test_notification_history_max_limit` | Max kayıt sınırı |
+| `test_notification_cooldown_suppression` | Aynı dedupeKey cooldown'da suppress |
+| `test_notification_dispatcher_severity_filter` | Severity filtresi |
+| `test_notification_dispatcher_quiet_hours_suppression` | Quiet hours suppression |
+| `test_notification_dispatcher_desktop_disabled_suppression` | Desktop disabled suppression |
+| `test_notification_dispatcher_desktop_failure_graceful` | Desktop failure graceful |
+| `test_notification_dispatcher_injection_safe_title_message` | Shell injection güvenliği |
+| `test_build_notification_payload_summary_shape` | Payload shape |
+| `test_build_notification_payload_status_filter` | Status filtresi |
+| `test_build_notification_payload_severity_filter` | Severity filtresi |
+| `test_build_notification_payload_limit_fallback` | Limit clamping |
+| `test_build_notification_payload_empty_graceful` | Boş history graceful |
+| `test_handle_notification_action_localhost_guard` | Bilinmeyen ID safe error |
+| `test_handle_notification_action_dismiss` | Dismiss action |
+| `test_handle_notification_action_snooze_duration_clamp` | Snooze duration clamp |
+| `test_handle_notification_action_mark_read` | mark_read action |
+| `test_handle_notification_action_unknown_action_safe` | Bilinmeyen action safe error |
+| `test_handle_notification_action_unknown_id_safe` | Bilinmeyen ID safe error |
+| `test_handle_notification_action_unknown_audit_written` | Audit kaydı yazılır |
+| `test_handle_notification_test_dashboard` | Dashboard test bildirimi |
+| `test_notification_test_title_message_clamp` | Title/message clamp |
+| `test_notification_audit_entry_written` | Audit entry yazılır |
+| `test_handle_notification_action_snooze_seconds_clamp_min` | Minimum snooze |
+| `test_notification_summary_shape` | build_notification_summary shape |
+| `test_build_notification_payload_items_sorted` | Items sorted descending |
+| `test_notification_history_restart_persistence` | Restart persistence |
+
+### Known Uncertainties (Phase 5)
+
+1. **Desktop notification varsayılan olarak disabled:** Kullanıcının açıkça enable etmesi gerekir (`config.notifications.desktop.enabled = true`).
+2. **Desktop notification provider keşfi:** `PATH` bazlıdır. KDE oturumunda `qdbus-qt6`, GNOME'da `notify-send` tercih edilir.
+3. **Notification history dosyası:** `notifications.jsonl` dosyası `NOTIFICATION_MAX_RECORDS` (500) ile sınırlıdır. Eski kayıtlar otomatik temizlenir.
+4. **Cooldown/dedupe:** Aynı `dedupeKey` için cooldown süresi boyunca yeni bildirim gönderilmez. Süre sonunda tekrar gönderilebilir.
+5. **Quiet hours:** Sadece bildirim gönderimini engeller, bildirim kaydı tutulmaya devam eder (suppressed statüsüyle).
+6. **Alert response state:** Dismiss/snooze notification state'i değiştirir, alert state'ini değiştirmez. Alert ayrı bir mekanizmadır.
+7. **Dashboard notification cooldown:** Dashboard channel'ı için cooldown uygulanmaz (her refresh'te gösterilir), ancak aynı dedupeKey'in notification history'de tekrarlanması engellenir.
+8. **Process/service action:** Notification action'ları yalnızca bildirim state'ini değiştirir. Process/service action'ları ayrı endpoint'lerdedir.
+
+## PHASE 6 — WIDGET SYNC & COMPACT STATUS CENTER
+
+### Yeni endpoint tüketimi
+
+| Endpoint | Tüketici | Açıklama |
+|---|---|---|
+| `GET /api/metrics` (mevcut) | Widget health score (`health.score`), alert badge (`phase2Alerts`) | Widget zaten kullanıyor |
+| `GET /api/notifications?limit=20` (mevcut) | Widget notification badge | Widget tarafından yeni tüketiliyor |
+
+**Widget tüketimi için yeni field'lar (mevcut endpoint'lerden):**
+- `metrics.health.score` → Health score 0-100
+- `metrics.health.status` → `excellent`, `good`, `warning`, `critical`
+- `metrics.health.summary` → Kısa sağlık özeti
+- `metrics.phase2Alerts` → Aktif alert listesi
+- `notifications.summary.total/failed/suppressed` → Bildirim özeti
+- `notifications.policy.enabled` → Bildirim politikası durumu
+
+### Widget Config Contract (Phase 6 eklemeleri)
+
+Yeni widget config anahtarları (`config.widget`):
+
+| Alan | Tip | Varsayılan | Açıklama |
+|---|---|---|---|
+| `showHealthScore` | bool | true | Health score 0-100 göstergesini göster |
+| `showAlertBadge` | bool | true | Aktif alert sayısı rozetini göster |
+| `showNotificationBadge` | bool | true | Bildirim sayısı rozetini göster |
+| `showBackendStatus` | bool | true | Backend online/offline durumunu göster |
+
+Eski config'lerde bu alanlar yoksa `sanitize_config()` varsayılan `true` değerini atar.
+
+### QML Widget Özellikleri (Phase 6)
+
+- **Health Score**: Compact modda chip, expanded modda detaylı kart (skor, status, özet)
+- **Alert Badge**: Compact modda chip, expanded modda alert sayıları ve en kritik başlık
+- **Notification Badge**: Compact modda chip, expanded modda bildirim özeti (total, failed, suppressed)
+- **Backend Durumu**: Backend online/offline/degraded göstergesi, son refresh zamanı
+- **Open Dashboard**: `Qt.openUrlExternally("http://127.0.0.1:3580")` ile güvenli açma
+- Backend offline → fan kontrolleri otomatik devre dışı
+- Tüm badge'ler widget config'den kapatılabilir
+
+### Test Coverage (Phase 6)
+
+12 yeni test:
+
+| Test | Açıklama |
+|---|---|
+| `test_sanitize_config_widget_show_health_score_default_true` | Eski config showHealthScore default true |
+| `test_sanitize_config_widget_show_alert_badge_default_true` | Eski config showAlertBadge default true |
+| `test_sanitize_config_widget_show_notification_badge_default_true` | Eski config showNotificationBadge default true |
+| `test_sanitize_config_widget_show_backend_status_default_true` | Eski config showBackendStatus default true |
+| `test_sanitize_config_widget_show_flags_explicit_false_respected` | Explicit false değerleri korunur |
+| `test_sanitize_config_widget_show_flags_invalid_values_fallback` | Non-bool değerler bool'a dönüşür |
+| `test_sanitize_config_widget_show_flags_old_config_backward_compatible` | Eski config show* olmadan çalışır |
+| `test_widget_config_old_config_persisted_show_flags` | Legacy config disk'ten varsayılanlarla yüklenir |
+| `test_metrics_payload_includes_health_and_phase2_alerts` | collect_metrics health + phase2Alerts içerir |
+| `test_collect_metrics_health_phase2_alerts_contract` | Health/phase2Alerts shape widget için uygun |
+| `test_build_notification_payload_summary_includes_widget_fields` | Notification payload widget field'larını içerir |
+| `test_notification_payload_empty_graceful_widget_contract` | Boş notification history widget için uygun |
+
+### Files Changed (Phase 6)
+
+| Dosya | Değişiklik |
+|---|---|
+| `backend/constants.py` | Yeni widget config alanları: `showHealthScore`, `showAlertBadge`, `showNotificationBadge`, `showBackendStatus` |
+| `backend/config.py` | `sanitize_config()` widget bölümünde yeni boolean alanların normalizasyonu |
+| `plasmoid/.../contents/ui/main.qml` | Health score, alert badge, notification badge, backend durumu, open dashboard, layout polish |
+| `tests/test_monitoring_wave.py` | 12 yeni test (Phase 6 widget config, contract, notification) |
+| `docs/api-contract.md` | **GÜNCELLENDİ** — Phase 6 eklemeleri |
+| `README.md` | **GÜNCELLENDİ** — Phase 6 bilgisi |
+| `docs/system-overview.md` | **GÜNCELLENDİ** — Phase 6 bilgisi |
+
+### Known Uncertainties (Phase 6)
+
+1. **Notification polling:** Widget 15 saniyede bir `/api/notifications?limit=20` sorgular. Backend offline ise hata sessizce işlenir.
+2. **QML syntax validation:** Sistemde `qmllint` veya `qmlformat` bulunmadığı için QML manuel olarak incelenmiştir. Çalışma zamanı hataları KDE Plasma oturumunda görülebilir.
+3. **Widget config show* flag'leri:** Yalnızca QML görünürlüğünü kontrol eder. Backend tarafında bu alanların widget dışında bir etkisi yoktur.
+4. **Backend offline tespiti:** Widget, `XMLHttpRequest` hata durumuna göre backend online/offline kararı verir. İlk başarılı istekten önce `isBackendOnline = false`'dur.
+5. **Open Dashboard:** `Qt.openUrlExternally` yalnızca KDE Plasma gibi Qt tabanlı ortamlarda çalışır.
+
+## PHASE 7 — CONFIG UI EXPANSION & SETTINGS CONTROL CENTER
+
+### GET /api/config (Phase 7 additions)
+
+Existing response unchanged. New config fields added:
+
+**config.widget visibility flags** (Phase 6, now managed in Settings UI):
+| Alan | Tip | Varsayılan | Açıklama |
+|---|---|---|---|
+| `showHealthScore` | bool | true | Widget health score göstergesi |
+| `showAlertBadge` | bool | true | Widget alert badge |
+| `showNotificationBadge` | bool | true | Widget notification badge |
+| `showBackendStatus` | bool | true | Widget backend durumu |
+
+**config.automation.ui** (Phase 7):
+| Alan | Tip | Varsayılan | Açıklama |
+|---|---|---|---|
+| `showSuggestions` | bool | true | Automation suggestions UI'da göster |
+| `showRecentHistory` | bool | true | Automation recent history UI'da göster |
+
+### POST /api/config (Phase 7 additions)
+
+Response now includes optional `changed` field:
+```json
+{
+  "ok": true,
+  "message": "Configuration saved.",
+  "changed": ["widget", "notifications", "audit"],
+  "config": { /* sanitize edilmiş tam config */ }
+}
+```
+
+| Field | Tip | Açıklama |
+|---|---|---|
+| `changed` | string[] | (isteğe bağlı) Değiştirilen üst seviye config section'ları |
+
+### config.dashboard Contract (Phase 7 additions)
+
+Yeni kart ID'si:
+
+| Kart ID | Açıklama |
+|---|---|
+| `settings_control_center` | Settings Control Center paneli |
+
+### config.automation Contract (Phase 7 additions)
+
+```json
+{
+  "ui": {
+    "showSuggestions": true,
+    "showRecentHistory": true
+  },
+  "fanCurveSelfHeal": { ... },
+  "diskSpaceAlert": { ... }
+}
+```
+
+### Frontend Consumers (Phase 7)
+
+| Endpoint | Consumer Fonksiyon | Kullanım |
+|---|---|---|
+| `GET /api/config` | `renderSettingsControlCenter(config, meta)` | Settings panel render |
+| `POST /api/config` | Settings CC Save button / `saveSettings()` | Config güncelleme |
+
+### Settings Control Center Panel
+
+Web dashboard'da `settings_control_center` paneli (Controls workspace):
+- **Widget Visibility Settings**: showHealthScore, showAlertBadge, showNotificationBadge, showBackendStatus toggles
+- **Notification Policy Settings**: enabled, desktop/dashboard channel, command, minSeverity, cooldown, quietHours, categories
+- **Audit Rotation Policy Settings**: enabled, mode (suggested/manual/automatic), maxBytes, maxEntries, keepArchives — automatic mode warning
+- **Automation Preferences**: showSuggestions, showRecentHistory toggles
+- **Dashboard Card Visibility Manager**: Enable All / Disable All / Reset Defaults buttons
+- **Config Status**: config path, data path, config version display
+- **Save / Reload Config** action buttons with feedback
+
+### New Config Sections (Phase 7)
+
+**config.notifications** (Phase 5, now editable from UI):
+| Alan | Tip | Varsayılan | Açıklama |
+|---|---|---|---|
+| `enabled` | bool | false | Bildirim sistemi etkin mi? |
+| `desktop.enabled` | bool | false | Desktop bildirimleri etkin mi? |
+| `desktop.command` | string | "auto" | Desktop bildirim komutu |
+| `desktop.minSeverity` | string | "critical" | Minimum severity (desktop) |
+| `dashboard.enabled` | bool | true | Dashboard bildirimleri etkin mi? |
+| `dashboard.minSeverity` | string | "warning" | Minimum severity (dashboard) |
+| `cooldownSeconds` | int | 900 | Cooldown süresi |
+| `quietHours.enabled` | bool | false | Sessiz saatler etkin mi? |
+| `quietHours.start` | string | "23:00" | Başlangıç saati |
+| `quietHours.end` | string | "07:00" | Bitiş saati |
+| `categories.*` | bool | true | Kategori bazında bildirim |
+
+**config.audit.rotation** (Phase 4, now editable from UI):
+| Alan | Tip | Varsayılan | Açıklama |
+|---|---|---|---|
+| `enabled` | bool | false | Rotasyon etkin mi? |
+| `mode` | string | "suggested" | suggested / manual / automatic |
+| `maxBytes` | int | 10485760 | Maksimum byte |
+| `maxEntries` | int | 5000 | Maksimum entry |
+| `keepArchives` | int | 5 | Saklanacak arşiv sayısı |
+
+### Security Boundaries (Phase 7)
+
+| Sınır | Mekanizma | Açıklama |
+|---|---|---|
+| Loopback-only writes | `is_local_client()` | POST /api/config zaten localhost-only |
+| Config sanitization | `sanitize_config()` | Tüm input değerleri normalize edilir |
+| Invalid values fallback | clamp/bool/str normalize | Geçersiz değerler güvenli varsayılana düşer |
+| No process kill/restart/cleanup | Yeni action endpoint'i yok | Phase 7 yalnızca config UI ekler, yeni endpoint eklemez |
+| Automatic audit rotation risk | UI uyarı | Automatic mode seçildiğinde kırmızı uyarı gösterilir |
+
+### Files Changed (Phase 7)
+
+| Dosya | Değişiklik |
+|---|---|
+| `backend/constants.py` | Yeni kart ID `settings_control_center`, yeni `automation.ui` config defaults |
+| `backend/config.py` | `sanitize_config()` içinde `automation.ui` normalizasyonu |
+| `backend/server.py` | POST /api/config yanıtına `changed` alanı eklendi |
+| `static/index.html` | Yeni panel: `settings_control_center` — tüm settings seksiyonları |
+| `static/app.js` | Yeni render fonksiyonu: `renderSettingsControlCenter()`. Yeni helper'lar: getWidgetVisibilityFromUI, getNotificationPolicyFromUI, getAuditRotationFromUI, getAutomationUIPrefsFromUI. Event handlers: save/reload/enable-all/disable-all/reset-defaults. saveSettings() genişletildi. |
+| `static/styles.css` | Yeni stiller: `.settings-policy-grid`, `.settings-policy-details`, `.warn-text` |
+| `tests/test_monitoring_wave.py` | 21 yeni test (Phase 7) |
+| `docs/api-contract.md` | **GÜNCELLENDİ** — Phase 7 eklemeleri |
+| `README.md` | **GÜNCELLENDİ** — Phase 7 bilgisi |
+| `docs/system-overview.md` | **GÜNCELLENDİ** — Phase 7 bilgisi |
+
+### Test Coverage (Phase 7)
+
+21 yeni test:
+
+| Test | Açıklama |
+|---|---|
+| `test_sanitize_config_widget_explicit_false_preserved` | Widget show* explicit false korunur |
+| `test_sanitize_config_notification_old_config_no_notifications` | Eski config notifications varsayılanları |
+| `test_sanitize_config_audit_rotation_old_config_no_audit` | Eski config audit varsayılanları |
+| `test_sanitize_config_dashboard_cards_sanitize_settings_control_center` | settings_control_center kart ID tanınır |
+| `test_sanitize_config_dashboard_cards_sanitized_unknown_dropped` | Bilinmeyen kart ID'leri düşer |
+| `test_sanitize_config_invalid_values_fallback` | Geçersiz değerler güvenli varsayılana düşer |
+| `test_sanitize_config_automation_ui_defaults` | automation.ui varsayılan True |
+| `test_sanitize_config_automation_ui_explicit_false` | automation.ui explicit False |
+| `test_load_config_old_config_defaults_applied` | Eski config disk'ten varsayılanlarla yüklenir |
+| `test_save_config_widget_visibility_update` | Widget visibility güncellenir |
+| `test_save_config_notification_policy_update` | Notification policy güncellenir |
+| `test_save_config_audit_rotation_update` | Audit rotation güncellenir |
+| `test_save_config_invalid_config_safe` | Geçersiz config crash yapmaz |
+| `test_save_config_unknown_keys_safe` | Bilinmeyen key'ler crash yapmaz |
+| `test_sanitize_config_settings_control_center_in_dashboard_cards` | settings_control_center kartı dahildir |
+| `test_sanitize_config_dashboard_card_toggle_update_preserved` | Dashboard kart toggle güncellemesi korunur |
+| `test_sanitize_config_dashboard_card_sanitized_drops_unknown` | Dashboard kart sanitize bilinmeyeni düşürür |
+| `test_sanitize_config_dashboard_card_empty_fallback` | Boş kart listesi varsayılana düşer |
+| `test_post_config_response_enhanced_with_changed_sections` | POST /api/config changed alanı |
+| `test_post_config_response_changed_multiple_sections` | Multiple changed section |
+| `test_sanitize_config_audit_rotation_automatic_mode_accepted` | automatic mode kabul edilir |
+
+### Known Uncertainties (Phase 7)
+
+1. **Settings Control Center UI**: Yalnızca web dashboard'da bulunur. Widget (QML) için ayrı bir settings UI eklenmemiştir.
+2. **Config validation feedback**: `changed` alanı top-level section bazlıdır. Hangi alt alanların değiştiği bildirilmez.
+3. **Dashboard Card Visibility Manager**: `settings_control_center` panelindeki kart toggles, mevcut dashboard-card-toggles elementini yansıtır. İkisi arasında otomatik senkronizasyon yoktur (her ikisi de backend config'den okur).
+4. **Audit rotation automatic mode**: UI uyarı gösterir ancak backend'de automatic mod henüz otomatik rotasyon zamanlayıcısı içermez. Kullanıcının manuel veya `automation/action` endpoint'i ile çalıştırması gerekir.
+5. **Desktop notifications default off**: Desktop notifications varsayılan olarak disabled kalır. Kullanıcı Settings Control Center'dan enable etmelidir.
+
 ## DOSYA YAPISI ÖZETİ
 
 | Dosya | Sonuç |
 |---|---|
-| `docs/api-contract.md` | **GÜNCELLENDİ** — Phase 2 eklemeleri |
-| `README.md` | Değişiklik yok |
-| `docs/system-overview.md` | Değişiklik yok — kodla uyumlu |
+| `docs/api-contract.md` | **GÜNCELLENDİ** — Phase 5 + Phase 6 + Phase 7 + Phase 8 eklemeleri |
+| `README.md` | **GÜNCELLENDİ** — Phase 8 bilgisi |
+| `docs/system-overview.md` | **GÜNCELLENDİ** — Phase 8 bilgisi |
+
+---
+
+## PHASE 8 — PERFORMANCE & HISTORY DASHBOARD
+
+### GET /api/storage-status (Phase 8)
+
+**Amaç:** JSONL storage dosyalarının özetini döndürür. 6 storage türü için metadata: metric history, alert history, notification history, automation history, audit log, audit archives.
+
+**Request:** —
+
+**Response (200 OK):**
+```json
+{
+  "generatedAt": 1717000000,
+  "summary": {"totalStores": 6, "totalEntries": 1500, "warnings": 1, "critical": 0},
+  "items": [
+    {"id": "history", "label": "Metric History", "path": "...", "exists": true, "approxBytes": 102400, "entries": 500, "maxEntries": 720, "sizeWarning": null, "retentionPolicy": "last 3600s or 720 samples", "oldestEntryAt": 1717000000, "newestEntryAt": 1717003600}
+  ]
+}
+```
+
+### GET /api/export/history (Phase 8)
+
+**Amaç:** Seçilen tip ve formatta history verisini dışa aktarır.
+
+**Query:** `type=metrics|alerts|notifications|automation|audit|events`, `format=json` (default), `limit=500` (max 5000)
+
+**Response (200 OK):** `{"ok": true, "generatedAt": ..., "type": "...", "format": "json", "summary": {"total": N, "limit": N}, "items": [...]}`
+
+**Hata (400):** `{"ok": false, "message": "Invalid export type/format"}`
+
+**Güvenlik:** Audit export payload'ları özetlenir/truncate edilir. Ham komut çıktısı döndürülmez.
+
+### GET /api/audit-log/search (Phase 8 performance metadata)
+
+Response'a `performance` alanı eklendi:
+```json
+{
+  "performance": {
+    "scannedApproxLines": 150,
+    "scanLimit": 2000,
+    "truncatedDueToScanLimit": false,
+    "sizeWarning": null
+  }
+}
+```
+
+### GET /api/events (Phase 8 performance metadata)
+
+Response'a `performance` alanı eklendi:
+```json
+{
+  "performance": {
+    "sourcesReturned": {"alert_history": 5, "audit_log": 8, "runtime_alerts": 2},
+    "scanLimited": false
+  }
+}
+```
+
+### GET /api/snapshot (Phase 8 additions)
+
+Response'a `storageSummary` alanı eklendi (özet, raw dump yok):
+```json
+{
+  "storageSummary": {"totalStores": 6, "totalEntries": 1500, "warnings": 1, "critical": 0}
+}
+```
+
+### config.dashboard (Phase 8 additions)
+
+| Kart ID | Açıklama |
+|---|---|
+| `history_management` | History Management & Export Center panel |
+
+### Security Note: Storage Status Path Sanitization
+
+`GET /api/storage-status` tüm dosya yollarını `~/.local/share/...` formatında döndürür. Mutlak `/home/kullanici/...` yolları döndürülmez. Bu, kullanıcı gizliliği ve güvenlik denetimi gereğidir.
+
+### config.history (Phase 8)
+
+```json
+{
+  "history": {
+    "metrics": {
+      "maxSamples": 720,
+      "retentionSeconds": 3600,
+      "sizeWarningBytes": 5242880
+    }
+  }
+}
+```
+
+Ayrıca `alerts` config'ine `maxRecords` (10–10000) ve `resolvedRetentionDays` (1–365), `notifications` ve `automation` config'lerine `maxRecords` (10–10000) eklendi.
+
+Bu alanlar History Management paneli içindeki **History Retention Settings** bölümünden düzenlenebilir ve `POST /api/config` ile kaydedilir.
+
+### inspect_config_state (Phase 8 enhancements)
+
+Yeni alanlar: `configPath`, `dataPath`, `storageStatusSummary`, `historyConfigSummary`, `lastChangedSections`, `defaultsNote`.
+
+### Settings UI Cleanup (Phase 8)
+
+Dashboard card toggles (`#dashboard-card-toggles`) ve Settings Control Center (`#settings-cc-dashboard-cards`) arasında çift yönlü senkronizasyon:
+- CC toggle değişince → dashboard toggles güncellenir
+- Dashboard toggle değişince → CC toggle güncellenir
+- Enable All / Disable All / Reset Defaults her iki listeyi de günceller
+- Config kaydı sonrası backend'den normalize edilmiş durum alınır
+
+### Frontend Consumers (Phase 8)
+
+| Endpoint | Consumer Fonksiyon | Kullanım |
+|---|---|---|
+| `GET /api/storage-status` | `renderHistoryManagement(data)` | Paralel fetch (5sn) |
+| `GET /api/export/history` | Export button handler | Kullanıcı export aksiyonu |
+
+### Files Changed (Phase 8)
+
+| Dosya | Değişiklik |
+|---|---|
+| `backend/constants.py` | Yeni kart ID `history_management`; yeni config alanları `history.metrics.*`, `alerts.maxRecords/resolvedRetentionDays`, `notifications.maxRecords`, `automation.maxRecords` |
+| `backend/config.py` | `sanitize_config()` içinde history/alert/notification/automation config normalizasyonu |
+| `backend/server.py` | Yeni endpoint'ler: `GET /api/storage-status`, `GET /api/export/history`. Yeni fonksiyonlar: `_jsonl_storage_summary()`, `build_storage_status_payload()`, `build_history_export_payload()`. `inspect_config_state()` genişletildi. `build_snapshot_payload()` içine `storageSummary` eklendi. |
+| `backend/automation.py` | `build_audit_search_payload()`: performance metadata eklendi. `build_events_payload()`: sourcesReturned/scanLimited eklendi. Duplicate strip temizlendi. |
+| `static/index.html` | Yeni panel: `history_management` (storage status + history retention controls + export center). Yeni kart toggle: `history_management`. |
+| `static/app.js` | Yeni fonksiyonlar: `renderHistoryManagement()`, `renderHistoryManagementFallback()`, `renderHistoryRetentionSettings()`. Export button/download handler. Settings UI sync helpers (`syncCardTogglesFromCC()` bidir.). History retention save handler. `loadMetrics()` döngüsüne storage-status fetch eklendi. |
+| `tests/test_monitoring_wave.py` | 28 yeni test (Phase 8). Path sanitization assertionları eklendi. Snapshot testi sağlamlaştırıldı. |
+| `docs/api-contract.md` | **GÜNCELLENDİ** |
+| `README.md` | **GÜNCELLENDİ** |
+| `docs/system-overview.md` | **GÜNCELLENDİ** |
+| `PHASE_8_PERFORMANCE_HISTORY_DASHBOARD_REPORT.md` | **YENİ** |
+
+### Test Coverage (Phase 8)
+
+28 yeni test:
+
+| Test | Açıklama |
+|---|---|
+| `test_history_config_sanitize_old_config_backward_compatible` | Eski config history varsayılanları |
+| `test_history_config_sanitize_invalid_clamps` | Geçersiz değerler clamp |
+| `test_history_config_sanitize_valid_preservation` | Geçerli değerler korunur |
+| `test_history_config_alerts_extensions` | Alert config extension |
+| `test_history_config_alerts_extensions_invalid_clamp` | Invalid alert clamp |
+| `test_history_config_notifications_extensions` | Notification config extension |
+| `test_history_config_automation_extensions` | Automation config extension |
+| `test_storage_status_missing_files` | Eksik dosya graceful |
+| `test_storage_status_with_existing_jsonl` | Mevcut JSONL okuma |
+| `test_storage_status_corrupt_lines` | Bozuk satır graceful |
+| `test_storage_status_summary_totals` | Summary totals |
+| `test_export_endpoint_metrics` | Export metrics |
+| `test_export_endpoint_alerts` | Export alerts |
+| `test_export_endpoint_audit_summarized` | Export audit summarized |
+| `test_export_endpoint_invalid_type` | Invalid type error |
+| `test_export_endpoint_invalid_format` | Invalid format error |
+| `test_export_endpoint_limit_clamp` | Limit clamp |
+| `test_audit_search_performance_metadata` | Audit search perf metadata |
+| `test_audit_search_filters_still_work` | Audit search filters + perf |
+| `test_events_performance_metadata` | Events perf metadata |
+| `test_events_limit_fallback` | Events limit fallback |
+| `test_snapshot_storage_summary_shape` | Snapshot storageSummary |
+| `test_snapshot_storage_summary_no_raw_dump` | No raw dump |
+| `test_inspect_config_state_enhanced` | Config state enhanced |
+| `test_inspect_config_state_without_file` | Config state no file |
+| `test_settings_ui_card_id_history_management_present` | history_management kart ID |
+| `test_frontend_selectors_history_management_exist` | Frontend selector check |
+| `test_frontend_selectors_storage_status_exist` | Frontend JS selector check |
+
+### GET /api/health-timeline (Phase 10)
+
+**Amaç:** Health timeline kayıtlarını döndürür. Sistem sağlık skoru geçmişini okumak için kullanılır. Read-only endpoint.
+
+**Request (GET):**
+| Parametre | Tip | Varsayılan | Açıklama |
+|:---|---|---|---|
+| `limit` | int | 100 | Döndürülecek maksimum kayıt sayısı (max 1000) |
+| `status` | string | - | Filtre: `good`, `warning`, `critical`. Yoksa tümü döner |
+
+**Response (200 OK):**
+```json
+{
+  "generatedAt": 1717000000,
+  "summary": {
+    "total": 50,
+    "returned": 50,
+    "critical": 2,
+    "warning": 5,
+    "good": 43
+  },
+  "retention": {
+    "maxRecords": 1000,
+    "storagePath": "~/.local/share/linux-status-dashboard/health-timeline.jsonl"
+  },
+  "items": [
+    {
+      "timestamp": 1717000000,
+      "score": 85,
+      "status": "good",
+      "activeAlerts": 1,
+      "criticalAlerts": 0,
+      "warningAlerts": 1,
+      "storageWarnings": 0,
+      "notificationFailures": 0,
+      "slowCollectors": [],
+      "failedCollectors": [],
+      "summary": "System metrics are within normal local bounds."
+    }
+  ]
+}
+```
+
+**Güvenlik:** Read-only, localhost-only. Hassas veri içermez. Storage path `~/.local/share/...` formatında sanitize edilir.
+
+---
+
+### collectorPerformance (Phase 10) — /api/metrics
+
+`/api/metrics` yanıtına eklendi. Her metric collector için timing bilgisi içerir:
+
+```json
+{
+  "generatedAt": 1717000000,
+  "totalDurationMs": 45.2,
+  "slowCollectorThresholdMs": 2000,
+  "collectors": [
+    {
+      "id": "cpu",
+      "label": "CPU",
+      "durationMs": 5.1,
+      "status": "ok",
+      "error": "",
+      "cached": false
+    },
+    {
+      "id": "memory",
+      "label": "Memory",
+      "durationMs": 150.3,
+      "status": "slow",
+      "error": "",
+      "cached": false
+    }
+  ],
+  "slowCollectors": [],
+  "failedCollectors": []
+}
+```
+
+**Status değerleri:** `ok` (normal), `slow` (eşik aşıldı), `failed` (hata), `skipped` (atlandı).
+
+Kollektör ID'leri: `cpu`, `memory`, `disk`, `disk_io`, `network`, `gpu`, `gpu_processes`, `temperatures`, `fans`, `processes`, `top_processes`, `services`, `host_overview`, `ping`, `power`, `alerts`, `automation`, `heartbeats`.
+
+---
+
+### cacheStatus (Phase 10) — /api/metrics
+
+Cache durumu metadata'sı:
+
+```json
+{
+  "ping": {
+    "cached": true,
+    "cacheAgeSeconds": 15,
+    "cacheTtlSeconds": 30
+  },
+  "hostOverview": {
+    "cached": true,
+    "cacheAgeSeconds": 0,
+    "cacheTtlSeconds": 60
+  }
+}
+```
+
+---
+
+### config.performance (Phase 10)
+
+```json
+{
+  "performance": {
+    "slowCollectorThresholdMs": 2000,
+    "metricsPerformanceEnabled": true
+  }
+}
+```
+
+- `slowCollectorThresholdMs`: 100–30000 arası, varsayılan 2000ms
+- `metricsPerformanceEnabled`: true/false
+
+### config.healthTimeline (Phase 10)
+
+```json
+{
+  "healthTimeline": {
+    "enabled": true,
+    "maxRecords": 1000
+  }
+}
+```
+
+- `maxRecords`: 10–10000 arası, varsayılan 1000
+
+---
+
+### build_fan_diagnostics (Phase 10)
+
+`build_doctor_permissions()` çıktısına `fanControlDiagnostics` alanı eklendi:
+
+```json
+{
+  "fanControlDiagnostics": {
+    "telemetryReadable": true,
+    "writeAllowed": false,
+    "lastError": "sudo not available",
+    "mode": "manual",
+    "profile": "balanced",
+    "providerAvailability": {
+      "nvidiaSettings": true,
+      "nvidiaSmi": true
+    },
+    "permissionSuggestion": "Ensure sudo -n nvidia-settings works without password.",
+    "offlineActionDisabledReason": ""
+  }
+}
+```
+
+---
+
+### Snapshot (Phase 10)
+
+`GET /api/snapshot` yanıtına eklendi:
+
+- `metricPerformanceSummary`: `{totalDurationMs, slowCollectorCount, failedCollectorCount}` (özet, raw dump yok)
+- `healthTimelineSummary`: `{totalRecords, criticalRecords, maxRecords}` (özet, items yok)
+
+---
+
+### Frontend Consumers (Phase 10)
+
+| Endpoint | Consumer Fonksiyon | Kullanım |
+|---|---|---|
+| `GET /api/metrics` (`collectorPerformance`) | `renderMetricPerformance(data)` | Her refresh sonrası |
+| `GET /api/health-timeline` | `renderHealthTimeline(data)` | Paralel fetch (5sn) |
+
+### Files Changed (Phase 10)
+
+| File | Change |
+|---|---|
+| `backend/constants.py` | `HEALTH_TIMELINE_PATH`, `HEALTH_TIMELINE_MAX_RECORDS`, `HEALTH_TIMELINE_DEFAULT_LIMIT`, `HEALTH_TIMELINE_SLOW_COLLECTOR_THRESHOLD_MS`, `DEFAULT_PERFORMANCE_CONFIG`, dashboard cards'a `metric_performance` ve `health_timeline` eklendi |
+| `backend/config.py` | `sanitize_config()` içinde `performance` ve `healthTimeline` bölüm validasyonu eklendi |
+| `backend/server.py` | `collect_with_timing()`, `build_collector_performance()`, `build_fan_diagnostics()`, health timeline persistence (`_append_health_timeline()`, `_load_health_timeline_from_disk()`, `build_health_timeline_payload()`), `collect_metrics()` içinde timing wrapper, `cacheStatus`, `GET /api/health-timeline` endpoint, snapshot `metricPerformanceSummary`/`healthTimelineSummary` |
+| `static/index.html` | `metric_performance` ve `health_timeline` panelleri, gerekli element ID'leri |
+| `static/app.js` | `renderMetricPerformance()`, `renderHealthTimeline()`, `loadMetrics()` içinde paralel health-timeline fetch |
+| `tests/test_monitoring_wave.py` | 31 yeni test (collectorPerformance, cacheStatus, health timeline, fan diagnostics, snapshot, config, frontend validasyon) |
+
+---
+
+### Known Uncertainties (Phase 10)
+
+1. **Collector timing overhead**: `collect_with_timing` wrapper'ı her collector'ı bir try/except ve time.monotonic() ile sarar. Overhead < 0.1ms'dir, ancak çok hızlı collector'larda (<1ms) okuma gürültüsü olabilir.
+2. **Health timeline dedup**: Aynı health durumu birden fazla refresh cycle'ında değişmezse sadece ilk kayıt yazılır. Bu genel gürültüyü azaltır ancak bazı kullanım senaryolarında (ör. sürekli aynı durumda olan sistem) seyrek kayıt oluşabilir.
+3. **Fan diagnostics**: `build_fan_diagnostics()` mevcut `fan_control` dict'inden türetilir. Provider availability bilgisi `curveService` ve `fanIds` varlığına göre belirlenir — kesin bir `nvidia-settings` yoklaması yapılmaz.
+4. **No /api/metrics-performance endpoint**: Karar: `collectorPerformance` `/api/metrics` içine yerleştirildi. Ayrı bir endpoint eklenmedi çünkü timing verisi zaten ana metriklerle birlikte toplanıyor. Ayrı bir endpoint ek yük ve senkronizasyon sorunu yaratırdı.
+5. **Widget/QML untouched**: Phase 10 hiçbir widget/QML dosyasını değiştirmez.

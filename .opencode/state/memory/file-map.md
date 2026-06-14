@@ -25,3 +25,7 @@ Last updated: 2026-06-01
 - `tests/test_monitoring_wave.py` — [low](none) modified — ses_17cdea7acffeUxYBnTZIjPBWjW — 2026-06-01T12:21:48.426Z
 - `node --check static/app.js` — [low](none) modified — ses_17cdd4c74ffeZOuNIys8lSCWAI — 2026-06-01T12:29:07.642Z
 - `backend/automation.py` — [low](none) modified — ses_17cdd4c74ffeZOuNIys8lSCWAI — 2026-06-01T12:29:07.642Z
+- `/SCAN_REPORT.md` — [low](none) modified — ses_17cb87a05ffeHoWZMTGeE7TCSs — 2026-06-01T13:03:14.416Z
+- `backend/config.py` — [low](none) modified — ses_17cb74ee1ffeycYMvWea9FFUCT — 2026-06-01T13:10:26.533Z
+- `.opencode/state/hecateq/state.json` — [low](none) modified — ses_17c8452a9ffeWLIREFoihTcr1S — 2026-06-01T14:00:08.640Z
+- `static/styles.css` — [low](none) modified — ses_17c833f6dffegzYNcmRYccfsqd — 2026-06-01T14:05:49.035Z

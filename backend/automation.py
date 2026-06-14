@@ -10,6 +10,7 @@ from typing import Any
 from backend.constants import *
 from backend.utils import *
 from backend.config import load_config, ensure_storage_dirs, clamp_int
+import shutil
 
 from backend.metrics.gpu import query_nvidia_fan_control, collect_gpu_metrics
 from backend.metrics.host import collect_watched_ports, collect_developer_services
@@ -200,14 +201,21 @@ def build_events_payload(limit: int = DEFAULT_EVENT_LIMIT) -> dict[str, Any]:
 
     Event model: id, type (alert|audit|diagnostic|system), severity, title,
     message, timestamp, source, metadata.
+
+    Phase 8: Adds sources returned/scanLimited performance metadata.
     """
     timestamp = int(time.time())
     safe_limit = max(1, min(limit, MAX_EVENT_LIMIT))
     events: list[dict[str, Any]] = []
 
+    # Track sources
+    sources_found: dict[str, int] = {}
+    scan_limited = False
+
     # Add alert history events (active and recently resolved)
     with ALERT_HISTORY_LOCK:
         alert_records = list(_persisted_alert_history)
+    sources_found["alert_history"] = len(alert_records)
     for record in alert_records:
         events.append({
             "id": f"alert:{record.get('dedupeKey', record.get('id', 'unknown'))}",
@@ -226,6 +234,7 @@ def build_events_payload(limit: int = DEFAULT_EVENT_LIMIT) -> dict[str, Any]:
 
     # Add audit log events (summarized, no full bodies)
     audit_entries = read_recent_audit_entries(limit=limit)
+    sources_found["audit_log"] = len(audit_entries)
     for entry in audit_entries:
         events.append({
             "id": f"audit:{entry.get('ts', 0)}:{entry.get('action', 'unknown')}",
@@ -243,6 +252,7 @@ def build_events_payload(limit: int = DEFAULT_EVENT_LIMIT) -> dict[str, Any]:
 
     # Add diagnostic runtime alerts
     runtime_records = collect_runtime_alert_records()
+    sources_found["runtime_alerts"] = len(runtime_records)
     for record in runtime_records:
         if record.get("severity") == "normal":
             continue
@@ -260,6 +270,11 @@ def build_events_payload(limit: int = DEFAULT_EVENT_LIMIT) -> dict[str, Any]:
     # Sort by timestamp descending
     events.sort(key=lambda e: e.get("timestamp", 0), reverse=True)
 
+    # Check if scan was limited
+    total_sources = sum(sources_found.values())
+    if total_sources > limit * 3:
+        scan_limited = True
+
     severity_counts: dict[str, int] = {}
     type_counts: dict[str, int] = {}
     for e in events:
@@ -274,6 +289,10 @@ def build_events_payload(limit: int = DEFAULT_EVENT_LIMIT) -> dict[str, Any]:
             "total": len(events),
             "severity": severity_counts,
             "types": type_counts,
+        },
+        "performance": {
+            "sourcesReturned": sources_found,
+            "scanLimited": scan_limited,
         },
         "items": events[:safe_limit],
     }
@@ -1362,6 +1381,461 @@ def build_automation_payload(config: dict[str, Any], now: int | None = None) -> 
     }
 
 
+# ===== Phase 4 — Automation Rule Registry =====
+
+def build_automation_rule_registry(config: dict[str, Any], now: int | None = None) -> list[dict[str, Any]]:
+    """Build read-only automation rule registry with status derived from existing state."""
+    timestamp = int(now if now is not None else time.time())
+    automation_config = config.get("automation", {}) if isinstance(config.get("automation"), dict) else {}
+    audit_config = config.get("audit", {}) if isinstance(config.get("audit"), dict) else {}
+    rotation_config = audit_config.get("rotation", {}) if isinstance(audit_config.get("rotation"), dict) else {}
+    alerts_config = config.get("alerts", {}) if isinstance(config.get("alerts"), dict) else {}
+
+    registry: list[dict[str, Any]] = []
+
+    # Rule 1: audit_log_rotation
+    rotation_enabled = bool(rotation_config.get("enabled", False))
+    rotation_mode = str(rotation_config.get("mode", "suggested"))
+    registry.append(_build_registry_entry(
+        rule_id="audit_log_rotation",
+        label="Audit log rotation",
+        category="maintenance",
+        enabled=rotation_enabled,
+        mode=rotation_mode,
+        is_risky=True,
+        cooldown_seconds=86400,
+        requires_localhost=True,
+        description="Archive and rotate the audit log when it exceeds configured size or entry limits.",
+        config=config,
+        now=timestamp,
+    ))
+
+    # Rule 2: alert_history_retention
+    registry.append(_build_registry_entry(
+        rule_id="alert_history_retention",
+        label="Alert history retention",
+        category="maintenance",
+        enabled=True,
+        mode="automatic",
+        is_risky=False,
+        cooldown_seconds=3600,
+        requires_localhost=False,
+        description="Prune expired resolved alerts from history file automatically.",
+        config=config,
+        now=timestamp,
+    ))
+
+    # Rule 3: metric_history_retention
+    registry.append(_build_registry_entry(
+        rule_id="metric_history_retention",
+        label="Metric history retention",
+        category="maintenance",
+        enabled=True,
+        mode="automatic",
+        is_risky=False,
+        cooldown_seconds=3600,
+        requires_localhost=False,
+        description="Rotate metric history JSONL file when it exceeds configured maximum samples.",
+        config=config,
+        now=timestamp,
+    ))
+
+    # Rule 4: doctor_issue_detection
+    registry.append(_build_registry_entry(
+        rule_id="doctor_issue_detection",
+        label="Doctor issue detection",
+        category="monitoring",
+        enabled=True,
+        mode="automatic",
+        is_risky=False,
+        cooldown_seconds=300,
+        requires_localhost=False,
+        description="Evaluate system state and generate doctor issues for diagnostic visibility.",
+        config=config,
+        now=timestamp,
+    ))
+
+    # Rule 5: audit_log_size_warning
+    registry.append(_build_registry_entry(
+        rule_id="audit_log_size_warning",
+        label="Audit log size warning",
+        category="monitoring",
+        enabled=True,
+        mode="automatic",
+        is_risky=False,
+        cooldown_seconds=3600,
+        requires_localhost=False,
+        description="Check audit log size and warn when it approaches configured limits.",
+        config=config,
+        now=timestamp,
+    ))
+
+    # Rule 6: history_size_warning
+    registry.append(_build_registry_entry(
+        rule_id="history_size_warning",
+        label="History file size warning",
+        category="monitoring",
+        enabled=True,
+        mode="automatic",
+        is_risky=False,
+        cooldown_seconds=3600,
+        requires_localhost=False,
+        description="Check metric history file size and warn when it exceeds threshold.",
+        config=config,
+        now=timestamp,
+    ))
+
+    return registry
+
+
+def _build_registry_entry(
+    rule_id: str,
+    label: str,
+    category: str,
+    enabled: bool,
+    mode: str,
+    is_risky: bool,
+    cooldown_seconds: int,
+    requires_localhost: bool,
+    description: str,
+    config: dict[str, Any],
+    now: int,
+) -> dict[str, Any]:
+    """Build a single registry entry with derived status."""
+    # Derive status from existing state
+    status = "idle"
+    last_result = "idle"
+    last_message = "Standing by."
+    last_run_at: int | None = None
+    blocked_reason: str | None = None
+
+    from backend.constants import AUTOMATION_HISTORY_MAX_RECORDS
+
+    audit_meta = collect_audit_log_metadata()
+    history_meta: dict[str, Any] = {}
+    try:
+        from backend.constants import HISTORY_LOG_PATH
+        if HISTORY_LOG_PATH.exists():
+            history_meta = {
+                "exists": True,
+                "sizeBytes": HISTORY_LOG_PATH.stat().st_size,
+            }
+    except OSError:
+        history_meta = {"exists": False}
+
+    if not enabled:
+        status = "disabled"
+        last_result = "disabled"
+        last_message = f"{label} is disabled."
+        if is_risky:
+            blocked_reason = "Risky action — must be explicitly enabled by the user."
+    elif rule_id == "audit_log_rotation":
+        if audit_meta.get("exists") and audit_meta.get("rotationRecommended"):
+            status = "suggested"
+            last_result = "suggested"
+            last_message = audit_meta.get("rotationReason") or "Rotation recommended based on log size/entries."
+        else:
+            status = "idle"
+            last_result = "idle"
+            last_message = "Audit log is within configured limits."
+    elif rule_id == "alert_history_retention":
+        status = "active"
+        last_result = "active"
+        last_message = f"Alert history retention active (max {AUTOMATION_HISTORY_MAX_RECORDS} records)."
+    elif rule_id == "metric_history_retention":
+        status = "active"
+        last_result = "active"
+        last_message = "Metric history retention active (720 max samples, 1h window)."
+    elif rule_id == "doctor_issue_detection":
+        status = "active"
+        last_result = "active"
+        last_message = "Doctor issue detection is running."
+    elif rule_id == "audit_log_size_warning":
+        if audit_meta.get("exists") and audit_meta.get("totalApproxBytes", 0) > 5 * 1024 * 1024:
+            status = "warning"
+            last_result = "warning"
+            last_message = f"Audit log is {audit_meta['totalApproxBytes'] / 1024 / 1024:.1f} MB."
+        else:
+            status = "idle"
+            last_result = "idle"
+            last_message = "Audit log size is within normal range."
+    elif rule_id == "history_size_warning":
+        hsize = history_meta.get("sizeBytes", 0)
+        if hsize > 5 * 1024 * 1024:
+            status = "warning"
+            last_result = "warning"
+            last_message = f"History file is {hsize / 1024 / 1024:.1f} MB."
+        else:
+            status = "idle"
+            last_result = "idle"
+            last_message = "History file size is within normal range."
+
+    # Check cooldown state from audit log
+    cooldown_remaining = 0
+    next_eligible_at: int | None = None
+    if last_run_at and cooldown_seconds > 0:
+        elapsed = now - last_run_at
+        if elapsed < cooldown_seconds:
+            cooldown_remaining = cooldown_seconds - elapsed
+            next_eligible_at = now + cooldown_remaining
+            status = "cooldown"
+
+    safe_to_run = enabled and cooldown_remaining == 0 and not is_risky
+
+    return {
+        "id": rule_id,
+        "label": label,
+        "category": category,
+        "enabled": enabled,
+        "mode": mode,
+        "status": status,
+        "lastRunAt": last_run_at,
+        "lastResult": last_result,
+        "lastMessage": last_message,
+        "nextEligibleAt": next_eligible_at,
+        "cooldownSeconds": cooldown_seconds,
+        "safeToRun": safe_to_run,
+        "requiresLocalhost": requires_localhost,
+        "description": description,
+        "blockedReason": blocked_reason,
+    }
+
+
+# ===== Phase 4 — Automation History Persistence =====
+
+AUTOMATION_HISTORY_LOCK = threading.Lock()
+
+
+def _automation_history_event(
+    rule_id: str,
+    event_type: str,
+    severity: str,
+    title: str,
+    message: str,
+    result: str,
+    reason: str | None = None,
+    metadata: dict[str, Any] | None = None,
+    now: int | None = None,
+) -> dict[str, Any]:
+    """Build and record an automation history event."""
+    from backend.constants import AUTOMATION_HISTORY_PATH
+    import uuid
+    timestamp = int(now if now is not None else time.time())
+    event = {
+        "id": str(uuid.uuid4()),
+        "ruleId": rule_id,
+        "timestamp": timestamp,
+        "type": event_type,
+        "severity": severity,
+        "title": title,
+        "message": message,
+        "result": result,
+        "reason": reason or None,
+        "metadata": {k: v for k, v in (metadata or {}).items() if not k.startswith("_")},
+    }
+    # Write to JSONL
+    try:
+        ensure_storage_dirs()
+        with AUTOMATION_HISTORY_LOCK:
+            try:
+                current_lines = AUTOMATION_HISTORY_PATH.read_text(encoding="utf-8").splitlines() if AUTOMATION_HISTORY_PATH.exists() else []
+            except OSError:
+                current_lines = []
+            new_line = json.dumps(event, separators=(",", ":"), ensure_ascii=True)
+            if len(current_lines) >= AUTOMATION_HISTORY_MAX_RECORDS:
+                kept = current_lines[-(AUTOMATION_HISTORY_MAX_RECORDS - 1):]
+                content = "\n".join(kept) + "\n" + new_line + "\n"
+                AUTOMATION_HISTORY_PATH.write_text(content, encoding="utf-8")
+            else:
+                with AUTOMATION_HISTORY_PATH.open("a", encoding="utf-8") as fh:
+                    fh.write(new_line + "\n")
+    except Exception:
+        pass
+    return event
+
+
+def load_automation_history_from_disk() -> list[dict[str, Any]]:
+    """Load persisted automation history from JSONL on startup."""
+    from backend.constants import AUTOMATION_HISTORY_PATH
+    if not AUTOMATION_HISTORY_PATH.exists():
+        return []
+    loaded: list[dict[str, Any]] = []
+    try:
+        with AUTOMATION_HISTORY_PATH.open("r", encoding="utf-8") as fh:
+            for line in fh:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    record = json.loads(line)
+                    if isinstance(record, dict) and record.get("id") and record.get("ruleId"):
+                        loaded.append(record)
+                except (json.JSONDecodeError, ValueError):
+                    continue
+    except OSError:
+        pass
+    return loaded[-AUTOMATION_HISTORY_MAX_RECORDS:]
+
+
+def build_automation_payload_v2(
+    config: dict[str, Any],
+    now: int | None = None,
+    history_limit: int = AUTOMATION_HISTORY_DEFAULT_LIMIT,
+) -> dict[str, Any]:
+    """Build GET /api/automation response payload."""
+    timestamp = int(now if now is not None else time.time())
+    safe_limit = max(1, min(history_limit, AUTOMATION_HISTORY_MAX_RECORDS))
+
+    rules = build_automation_rule_registry(config, now=timestamp)
+    enabled_count = sum(1 for r in rules if r.get("enabled"))
+    blocked_count = sum(1 for r in rules if r.get("blockedReason"))
+    suggestion_count = sum(1 for r in rules if r.get("status") == "suggested")
+
+    # Load recent history
+    history_records = load_automation_history_from_disk()
+
+    return {
+        "generatedAt": timestamp,
+        "summary": {
+            "totalRules": len(rules),
+            "enabled": enabled_count,
+            "blocked": blocked_count,
+            "suggestions": suggestion_count,
+        },
+        "rules": rules,
+        "recentHistory": history_records[-safe_limit:],
+    }
+
+
+# ===== Phase 4 — Audit Search / Filter =====
+
+def build_audit_search_payload(
+    limit: int = 50,
+    type_filter: str | None = None,
+    severity_filter: str | None = None,
+    q: str | None = None,
+    since: int | None = None,
+) -> dict[str, Any]:
+    """Build GET /api/audit-log/search response payload.
+
+    Phase 8: Adds performance metadata (scannedApproxLines, scanLimit, truncatedDueToScanLimit, sizeWarning).
+    Avoids heavy whole-log scans with a practical scan limit.
+    """
+    timestamp = int(time.time())
+    safe_limit = max(1, min(limit, 200))
+    scan_limit = safe_limit * 10  # Scan up to 10x the requested limit to find matches
+    scanned_approx_lines = 0
+    truncated_due_to_scan_limit = False
+
+    if not AUDIT_LOG_PATH.exists():
+        return {
+            "generatedAt": timestamp,
+            "summary": {"matched": 0, "returned": 0, "truncated": False},
+            "performance": {
+                "scannedApproxLines": 0,
+                "scanLimit": scan_limit,
+                "truncatedDueToScanLimit": False,
+                "sizeWarning": None,
+            },
+            "query": {"limit": safe_limit, "type": type_filter, "severity": severity_filter, "q": q, "since": since},
+            "items": [],
+        }
+
+    # Check file size warning
+    size_warning: str | None = None
+    try:
+        file_size = AUDIT_LOG_PATH.stat().st_size
+        if file_size > AUDIT_LOG_ROTATION_MAX_BYTES:
+            size_warning = f"File is {file_size / 1024 / 1024:.1f} MB, exceeds {AUDIT_LOG_ROTATION_MAX_BYTES / 1024 / 1024:.0f} MB threshold"
+    except OSError:
+        size_warning = "Could not determine file size"
+
+    entries: list[dict[str, Any]] = []
+    try:
+        with AUDIT_LOG_PATH.open("r", encoding="utf-8") as fh:
+            for line in fh:
+                scanned_approx_lines += 1
+                if scanned_approx_lines > scan_limit:
+                    truncated_due_to_scan_limit = True
+                    break
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    parsed = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if not isinstance(parsed, dict):
+                    continue
+                entry_ts = parsed.get("ts", 0)
+                # Apply since filter
+                if since is not None and entry_ts < since:
+                    continue
+                # Apply type/action filter
+                if type_filter:
+                    action_val = str(parsed.get("action", "")).lower()
+                    if type_filter.lower() not in action_val:
+                        continue
+                # Apply severity filter (maps to result field)
+                if severity_filter:
+                    result_val = str(parsed.get("result", "")).lower()
+                    if severity_filter.lower() != result_val:
+                        continue
+                # Apply text search (case-insensitive)
+                if q:
+                    haystack = json.dumps(parsed, ensure_ascii=False).lower()
+                    if q.lower() not in haystack:
+                        continue
+                entries.append(parsed)
+    except OSError:
+        pass
+
+    # Sort by timestamp descending (most recent first)
+    entries.sort(key=lambda e: e.get("ts", 0), reverse=True)
+
+    matched = len(entries)
+    returned = min(matched, safe_limit)
+    truncated = returned < matched
+
+    # Build safe/summarized items (no raw full bodies in search)
+    items = []
+    for entry in entries[:returned]:
+        safe_entry = {
+            "ts": entry.get("ts", 0),
+            "time": entry.get("time", ""),
+            "actor": str(entry.get("actor", "")),
+            "action": str(entry.get("action", "")),
+            "result": str(entry.get("result", "")),
+            "message": str(entry.get("message", ""))[:250] if entry.get("message") else "",
+        }
+        # Summarize payload if present — never return raw command output
+        payload = entry.get("payload")
+        if isinstance(payload, dict) and payload:
+            safe_payload: dict[str, Any] = {}
+            for k, v in payload.items():
+                if k.startswith("_"):
+                    continue
+                if isinstance(v, str) and len(v) > 200:
+                    safe_payload[k] = v[:200] + "..."
+                else:
+                    safe_payload[k] = v
+            safe_entry["payload"] = safe_payload
+        items.append(safe_entry)
+
+    return {
+        "generatedAt": timestamp,
+        "summary": {"matched": matched, "returned": returned, "truncated": truncated},
+        "performance": {
+            "scannedApproxLines": scanned_approx_lines,
+            "scanLimit": scan_limit,
+            "truncatedDueToScanLimit": truncated_due_to_scan_limit,
+            "sizeWarning": size_warning,
+        },
+        "query": {"limit": safe_limit, "type": type_filter, "severity": severity_filter, "q": q, "since": since},
+        "items": items,
+    }
+
+
 def automation_loop() -> None:
     global _automation_thread_started
     with AUTOMATION_LOCK:
@@ -1389,3 +1863,600 @@ def automation_loop() -> None:
                 recovery_message="Automation loop recovered.",
             )
         time.sleep(AUTOMATION_EVALUATION_INTERVAL_SECONDS)
+
+
+# ===== Phase 5 — Notification & Response Center =====
+
+NOTIFICATION_LOCK = threading.Lock()
+NOTIFICATION_FILE_LOCK = threading.Lock()
+
+_notification_history: list[dict[str, Any]] = []
+
+
+def load_notification_history_from_disk() -> None:
+    """Load persisted notification history from notifications.jsonl on startup."""
+    from backend.constants import NOTIFICATIONS_LOG_PATH, NOTIFICATION_MAX_RECORDS
+    if not NOTIFICATIONS_LOG_PATH.exists():
+        return
+    loaded: list[dict[str, Any]] = []
+    try:
+        with NOTIFICATIONS_LOG_PATH.open("r", encoding="utf-8") as fh:
+            for line in fh:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    record = json.loads(line)
+                    if isinstance(record, dict) and record.get("id"):
+                        loaded.append(record)
+                except (json.JSONDecodeError, ValueError):
+                    continue
+        with NOTIFICATION_LOCK:
+            _notification_history[:] = loaded[-NOTIFICATION_MAX_RECORDS:]
+    except OSError:
+        pass
+
+
+def _write_notification_record(record: dict[str, Any]) -> None:
+    """Append a single notification record to JSONL, enforcing max records."""
+    from backend.constants import NOTIFICATIONS_LOG_PATH, NOTIFICATION_MAX_RECORDS
+    try:
+        ensure_storage_dirs()
+        with NOTIFICATION_FILE_LOCK:
+            try:
+                current_lines = NOTIFICATIONS_LOG_PATH.read_text(encoding="utf-8").splitlines() if NOTIFICATIONS_LOG_PATH.exists() else []
+            except OSError:
+                current_lines = []
+            new_line = json.dumps(record, separators=(",", ":"), ensure_ascii=True)
+            if len(current_lines) >= NOTIFICATION_MAX_RECORDS:
+                kept = current_lines[-(NOTIFICATION_MAX_RECORDS - 1):]
+                content = "\n".join(kept) + "\n" + new_line + "\n"
+                NOTIFICATIONS_LOG_PATH.write_text(content, encoding="utf-8")
+            else:
+                with NOTIFICATIONS_LOG_PATH.open("a", encoding="utf-8") as fh:
+                    fh.write(new_line + "\n")
+    except Exception:
+        pass
+
+
+def _rewrite_notification_history() -> None:
+    """Rewrite the entire JSONL file from current in-memory state."""
+    from backend.constants import NOTIFICATIONS_LOG_PATH
+    try:
+        ensure_storage_dirs()
+        with NOTIFICATION_FILE_LOCK, NOTIFICATION_LOCK:
+            content = "\n".join(
+                json.dumps(r, separators=(",", ":"), ensure_ascii=True) for r in _notification_history
+            ) + "\n" if _notification_history else ""
+            NOTIFICATIONS_LOG_PATH.write_text(content, encoding="utf-8")
+    except Exception:
+        pass
+
+
+def _generate_notification_id() -> str:
+    import uuid
+    return str(uuid.uuid4())
+
+
+def detect_desktop_notification_provider(
+    config: dict[str, Any],
+) -> dict[str, Any]:
+    """Detect available desktop notification provider."""
+    from backend.constants import DESKTOP_NOTIFY_COMMANDS
+    desk_config = config.get("notifications", {}).get("desktop", {})
+    configured_command = str(desk_config.get("command", "auto")).strip().lower()
+
+    # Config says disabled
+    if configured_command == "disabled":
+        return {
+            "available": False,
+            "status": "disabled",
+            "provider": None,
+            "reason": "Desktop notifications are disabled in config.",
+        }
+
+    # Auto-detect: check each known command
+    if configured_command == "auto":
+        for cmd in DESKTOP_NOTIFY_COMMANDS:
+            location = shutil.which(cmd)
+            if location:
+                return {
+                    "available": True,
+                    "status": "available",
+                    "provider": cmd,
+                    "reason": "",
+                }
+        return {
+            "available": False,
+            "status": "unavailable",
+            "provider": None,
+            "reason": "No desktop notification command found (tried: notify-send, kdialog, qdbus, dbus-send).",
+        }
+
+    # Specific command configured
+    location = shutil.which(configured_command)
+    if location:
+        return {
+            "available": True,
+            "status": "available",
+            "provider": configured_command,
+            "reason": "",
+        }
+    return {
+        "available": False,
+        "status": "unavailable",
+        "provider": configured_command,
+        "reason": f"Configured command '{configured_command}' not found in PATH.",
+    }
+
+
+def _is_in_quiet_hours(config: dict[str, Any], now: int | None = None) -> bool:
+    """Check if current time falls within quiet hours."""
+    qh_config = config.get("notifications", {}).get("quietHours", {})
+    if not qh_config.get("enabled", False):
+        return False
+
+    start_str = str(qh_config.get("start", "23:00"))
+    end_str = str(qh_config.get("end", "07:00"))
+
+    try:
+        now_sec = int(time.time() if now is None else now) % 86400
+        start_parts = start_str.split(":")
+        end_parts = end_str.split(":")
+        start_sec = int(start_parts[0]) * 3600 + int(start_parts[1]) * 60
+        end_sec = int(end_parts[0]) * 3600 + int(end_parts[1]) * 60
+    except (ValueError, IndexError):
+        return False
+
+    if start_sec <= end_sec:
+        return start_sec <= now_sec <= end_sec
+    # Overnight range (e.g., 23:00 - 07:00)
+    return now_sec >= start_sec or now_sec <= end_sec
+
+
+def _severity_level(severity: str) -> int:
+    mapping = {"info": 0, "warning": 1, "critical": 2}
+    return mapping.get(str(severity).strip().lower(), 0)
+
+
+def _should_suppress_notification(
+    alert: dict[str, Any],
+    config: dict[str, Any],
+    now: int | None = None,
+) -> tuple[bool, str]:
+    """Check if a notification should be suppressed based on policy."""
+    timestamp = int(now if now is not None else time.time())
+    notif_config = config.get("notifications", {})
+    severity = str(alert.get("severity", "info")).strip().lower()
+    category = str(alert.get("category", "system")).strip().lower()
+    dedupe_key = str(alert.get("dedupeKey", alert.get("id", "")))
+
+    # Category filter
+    cats = notif_config.get("categories", {})
+    if isinstance(cats, dict) and not cats.get(category, True):
+        return True, f"Category '{category}' is disabled in notification policy."
+
+    # Quiet hours
+    if _is_in_quiet_hours(config, now=timestamp):
+        return True, "Quiet hours are active."
+
+    # Cooldown/dedupe check
+    cooldown = notif_config.get("cooldownSeconds", NOTIFICATION_COOLDOWN_DEFAULT)
+    if cooldown > 0:
+        with NOTIFICATION_LOCK:
+            for record in _notification_history:
+                if record.get("dedupeKey") == dedupe_key:
+                    cooldown_until = record.get("cooldownUntil", 0)
+                    if timestamp < cooldown_until:
+                        return True, f"Cooldown active until {cooldown_until} for dedupeKey '{dedupe_key}'."
+                    break
+
+    return False, ""
+
+
+def dispatch_notification(
+    alert: dict[str, Any],
+    config: dict[str, Any],
+    channel: str = "dashboard",
+    now: int | None = None,
+) -> dict[str, Any]:
+    """Dispatch a notification event based on alert and config policy.
+
+    Returns the notification record.
+    """
+    from backend.constants import NOTIFICATION_CATEGORIES, NOTIFICATION_SEVERITIES
+    timestamp = int(now if now is not None else time.time())
+    notif_config = config.get("notifications", {})
+    notif_enabled = bool(notif_config.get("enabled", False))
+
+    severity = str(alert.get("severity", "warning")).strip().lower()
+    if severity not in NOTIFICATION_SEVERITIES:
+        severity = "warning"
+    category = str(alert.get("category", "system")).strip().lower()
+    if category not in NOTIFICATION_CATEGORIES:
+        category = "system"
+    dedupe_key = str(alert.get("dedupeKey", alert.get("id", ""))).strip()
+    if not dedupe_key:
+        dedupe_key = f"auto_{_generate_notification_id()}"
+
+    # Sanitize title/message
+    title = str(alert.get("title", "")).strip()[:200] or "System notification"
+    message = str(alert.get("message", "")).strip()[:500] or title
+
+    # Build notification record
+    record: dict[str, Any] = {
+        "id": _generate_notification_id(),
+        "alertId": str(alert.get("id", dedupe_key)),
+        "dedupeKey": dedupe_key,
+        "category": category,
+        "severity": severity,
+        "title": title,
+        "message": message,
+        "channel": channel,
+        "status": "queued",
+        "createdAt": timestamp,
+        "sentAt": None,
+        "lastSeenAt": None,
+        "suppressedReason": None,
+        "cooldownUntil": timestamp + notif_config.get("cooldownSeconds", NOTIFICATION_COOLDOWN_DEFAULT),
+        "metadata": {
+            "source": alert.get("source", ""),
+            "value": alert.get("value"),
+            "threshold": alert.get("threshold"),
+            "unit": alert.get("unit", ""),
+        },
+    }
+
+    # Check overall notification enabled
+    if not notif_enabled:
+        record["status"] = "suppressed"
+        record["suppressedReason"] = "Notifications are disabled in config."
+        _write_notification_record(record)
+        with NOTIFICATION_LOCK:
+            _notification_history.append(record)
+            if len(_notification_history) > NOTIFICATION_MAX_RECORDS:
+                _notification_history[:] = _notification_history[-NOTIFICATION_MAX_RECORDS:]
+        return record
+
+    # Check channel-specific policy
+    if channel == "desktop":
+        channel_config = notif_config.get("desktop", {})
+        if not channel_config.get("enabled", False):
+            record["status"] = "suppressed"
+            record["suppressedReason"] = "Desktop notifications are disabled."
+            _write_notification_record(record)
+            with NOTIFICATION_LOCK:
+                _notification_history.append(record)
+                if len(_notification_history) > NOTIFICATION_MAX_RECORDS:
+                    _notification_history[:] = _notification_history[-NOTIFICATION_MAX_RECORDS:]
+            # Still return for dashboard
+            return record
+
+        # Severity filter for desktop
+        min_sev = str(channel_config.get("minSeverity", "critical")).strip().lower()
+        if _severity_level(severity) < _severity_level(min_sev):
+            record["status"] = "suppressed"
+            record["suppressedReason"] = f"Severity '{severity}' below desktop minimum '{min_sev}'."
+            _write_notification_record(record)
+            with NOTIFICATION_LOCK:
+                _notification_history.append(record)
+                if len(_notification_history) > NOTIFICATION_MAX_RECORDS:
+                    _notification_history[:] = _notification_history[-NOTIFICATION_MAX_RECORDS:]
+            return record
+
+        # Check provider availability
+        provider_info = detect_desktop_notification_provider(config)
+        if not provider_info["available"]:
+            record["status"] = "failed"
+            record["suppressedReason"] = f"Desktop provider unavailable: {provider_info.get('reason', 'unknown')}"
+            _write_notification_record(record)
+            with NOTIFICATION_LOCK:
+                _notification_history.append(record)
+                if len(_notification_history) > NOTIFICATION_MAX_RECORDS:
+                    _notification_history[:] = _notification_history[-NOTIFICATION_MAX_RECORDS:]
+            return record
+
+        # Suppression checks (category, quiet hours, cooldown)
+        suppressed, reason = _should_suppress_notification(alert, config, now=timestamp)
+        if suppressed:
+            record["status"] = "suppressed"
+            record["suppressedReason"] = reason
+            _write_notification_record(record)
+            with NOTIFICATION_LOCK:
+                _notification_history.append(record)
+                if len(_notification_history) > NOTIFICATION_MAX_RECORDS:
+                    _notification_history[:] = _notification_history[-NOTIFICATION_MAX_RECORDS:]
+            return record
+
+        # Attempt desktop notification
+        success = _send_desktop_notification(provider_info, title, message, severity)
+        if success:
+            record["status"] = "sent"
+            record["sentAt"] = timestamp
+        else:
+            record["status"] = "failed"
+            record["suppressedReason"] = "Desktop notification command returned an error."
+
+    # Dashboard channel
+    elif channel == "dashboard":
+        channel_config = notif_config.get("dashboard", {})
+        if not channel_config.get("enabled", False):
+            record["status"] = "suppressed"
+            record["suppressedReason"] = "Dashboard notifications are disabled."
+            _write_notification_record(record)
+            with NOTIFICATION_LOCK:
+                _notification_history.append(record)
+                if len(_notification_history) > NOTIFICATION_MAX_RECORDS:
+                    _notification_history[:] = _notification_history[-NOTIFICATION_MAX_RECORDS:]
+            return record
+
+        min_sev_dash = str(channel_config.get("minSeverity", "warning")).strip().lower()
+        if _severity_level(severity) < _severity_level(min_sev_dash):
+            record["status"] = "suppressed"
+            record["suppressedReason"] = f"Severity '{severity}' below dashboard minimum '{min_sev_dash}'."
+            _write_notification_record(record)
+            with NOTIFICATION_LOCK:
+                _notification_history.append(record)
+                if len(_notification_history) > NOTIFICATION_MAX_RECORDS:
+                    _notification_history[:] = _notification_history[-NOTIFICATION_MAX_RECORDS:]
+            return record
+
+        # Suppression checks
+        suppressed, reason = _should_suppress_notification(alert, config, now=timestamp)
+        if suppressed:
+            record["status"] = "suppressed"
+            record["suppressedReason"] = reason
+        else:
+            record["status"] = "sent"
+            record["sentAt"] = timestamp
+    else:
+        record["status"] = "failed"
+        record["suppressedReason"] = f"Unknown channel: {channel}"
+
+    # Persist
+    _write_notification_record(record)
+    with NOTIFICATION_LOCK:
+        _notification_history.append(record)
+        if len(_notification_history) > NOTIFICATION_MAX_RECORDS:
+            _notification_history[:] = _notification_history[-NOTIFICATION_MAX_RECORDS:]
+
+    return record
+
+
+def _send_desktop_notification(
+    provider_info: dict[str, Any],
+    title: str,
+    message: str,
+    severity: str,
+) -> bool:
+    """Send a desktop notification using the detected provider.
+
+    Returns True if the command succeeded.
+    """
+    provider = provider_info.get("provider")
+    if not provider:
+        return False
+
+    severity = str(severity).strip().lower()
+    urgency = "normal"
+    if severity == "critical":
+        urgency = "critical"
+    elif severity == "info":
+        urgency = "low"
+
+    try:
+        if provider == "notify-send":
+            # Safe argument list, no shell=True
+            cmd = [
+                "notify-send",
+                "--urgency", urgency,
+                "--app-name", "Linux Status Dashboard",
+                title,
+                message,
+            ]
+            result = run_process(cmd)
+            return result is not None and result.returncode == 0
+
+        if provider == "kdialog":
+            cmd = [
+                "kdialog",
+                "--title", "Linux Status Dashboard",
+                "--passivepopup", f"{title}\n{message}",
+                "10",
+            ]
+            result = run_process(cmd)
+            return result is not None and result.returncode == 0
+
+        if provider in ("qdbus", "qdbus-qt6"):
+            # Use qdbus to send notification via DBus
+            cmd = [
+                provider,
+                "org.freedesktop.Notifications",
+                "/org/freedesktop/Notifications",
+                "org.freedesktop.Notifications.Notify",
+                "Linux Status Dashboard",
+                "0",
+                "",  # icon
+                title,
+                message,
+                "[]",
+                "{}",
+                "5000",
+            ]
+            result = run_process(cmd)
+            return result is not None and result.returncode == 0
+
+        if provider == "dbus-send":
+            cmd = [
+                "dbus-send",
+                "--dest=org.freedesktop.Notifications",
+                "--type=method_call",
+                "--print-reply",
+                "/org/freedesktop/Notifications",
+                "org.freedesktop.Notifications.Notify",
+                f"string:Linux Status Dashboard",
+                f"uint32:0",
+                f"string:",
+                f"string:{title}",
+                f"string:{message}",
+                "array:string:",
+                "dict:string:string:urgency", urgency,
+                "int32:5000",
+            ]
+            result = run_process(cmd)
+            return result is not None and result.returncode == 0
+
+        return False
+    except Exception:
+        return False
+
+
+def handle_notification_action(
+    notification_id: str,
+    action: str,
+    duration_seconds: int | None = None,
+    now: int | None = None,
+) -> dict[str, Any]:
+    """Handle notification action (dismiss, snooze, mark_read).
+
+    Returns a result dict with ok/message fields.
+    """
+    from backend.constants import (
+        NOTIFICATION_SNOOZE_MIN_SECONDS,
+        NOTIFICATION_SNOOZE_MAX_SECONDS,
+        NOTIFICATION_SNOOZE_DEFAULT_SECONDS,
+    )
+    timestamp = int(now if now is not None else time.time())
+    action = str(action).strip().lower()
+
+    if action not in ("dismiss", "snooze", "mark_read"):
+        return {"ok": False, "message": f"Unknown action: {action}. Supported: dismiss, snooze, mark_read."}
+
+    with NOTIFICATION_LOCK:
+        record = None
+        for r in _notification_history:
+            if r.get("id") == notification_id:
+                record = r
+                break
+
+        if not record:
+            return {"ok": False, "message": f"Notification '{notification_id}' not found."}
+
+        if action == "dismiss":
+            record["status"] = "dismissed"
+            record["lastSeenAt"] = timestamp
+        elif action == "mark_read":
+            if record.get("status") not in ("dismissed", "snoozed"):
+                record["status"] = "dismissed"
+            record["lastSeenAt"] = timestamp
+        elif action == "snooze":
+            duration = clamp_int(
+                duration_seconds,
+                NOTIFICATION_SNOOZE_MIN_SECONDS,
+                NOTIFICATION_SNOOZE_MAX_SECONDS,
+                NOTIFICATION_SNOOZE_DEFAULT_SECONDS,
+            )
+            record["status"] = "snoozed"
+            record["cooldownUntil"] = timestamp + duration
+            record["lastSeenAt"] = timestamp
+
+    # Rewrite file with updated state
+    _rewrite_notification_history()
+
+    # Write audit log entry
+    append_audit_log(
+        "user",
+        "notification_action",
+        "success",
+        f"Notification {action} for '{notification_id}'.",
+        {"notificationId": notification_id, "action": action, "durationSeconds": duration_seconds},
+    )
+
+    return {"ok": True, "message": f"Notification {action} completed.", "notification": record}
+
+
+def build_notification_payload(
+    config: dict[str, Any],
+    status_filter: str | None = None,
+    severity_filter: str | None = None,
+    limit: int = NOTIFICATION_DEFAULT_LIMIT,
+    now: int | None = None,
+) -> dict[str, Any]:
+    """Build GET /api/notifications response payload."""
+    from backend.constants import NOTIFICATION_MAX_LIMIT, NOTIFICATION_MAX_RECORDS
+    timestamp = int(now if now is not None else time.time())
+    safe_limit = max(1, min(limit, NOTIFICATION_MAX_LIMIT))
+
+    with NOTIFICATION_LOCK:
+        items = list(_notification_history)
+
+    # Apply filters
+    if status_filter:
+        sf = str(status_filter).strip().lower()
+        items = [r for r in items if r.get("status") == sf]
+    if severity_filter:
+        sv = str(severity_filter).strip().lower()
+        items = [r for r in items if r.get("severity") == sv]
+
+    # Sort by createdAt descending
+    items.sort(key=lambda r: r.get("createdAt", 0), reverse=True)
+
+    total = len(items)
+    summary: dict[str, int] = {
+        "total": total,
+        "sent": 0,
+        "suppressed": 0,
+        "failed": 0,
+        "dismissed": 0,
+        "snoozed": 0,
+        "queued": 0,
+    }
+    for item in items:
+        s = str(item.get("status", "")).strip().lower()
+        if s in summary:
+            summary[s] += 1
+
+    capability = detect_desktop_notification_provider(config)
+    policy = config.get("notifications", {})
+
+    return {
+        "generatedAt": timestamp,
+        "summary": summary,
+        "policy": policy,
+        "capabilities": {
+            "desktopNotifications": capability,
+        },
+        "items": items[:safe_limit],
+    }
+
+
+def build_notification_summary(config: dict[str, Any]) -> dict[str, Any]:
+    """Build a lightweight notification summary for snapshot."""
+    with NOTIFICATION_LOCK:
+        items = list(_notification_history)
+
+    active = [r for r in items if r.get("status") in ("queued", "sent")]
+    summary: dict[str, int] = {
+        "total": len(items),
+        "active": len(active),
+        "sent": sum(1 for r in items if r.get("status") == "sent"),
+        "suppressed": sum(1 for r in items if r.get("status") == "suppressed"),
+        "failed": sum(1 for r in items if r.get("status") == "failed"),
+        "dismissed": sum(1 for r in items if r.get("status") == "dismissed"),
+        "snoozed": sum(1 for r in items if r.get("status") == "snoozed"),
+    }
+
+    capability = detect_desktop_notification_provider(config)
+    qh_config = config.get("notifications", {}).get("quietHours", {})
+
+    return {
+        "summary": summary,
+        "capability": {
+            "desktopNotifications": capability,
+        },
+        "quietHours": {
+            "enabled": bool(qh_config.get("enabled", False)),
+            "start": str(qh_config.get("start", "23:00")),
+            "end": str(qh_config.get("end", "07:00")),
+        },
+    }

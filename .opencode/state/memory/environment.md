@@ -1,36 +1,30 @@
 # Environment
 
-Last updated: 2026-06-01
+Last updated: 2026-06-10
 
 ## Runtime
-- Package manager: TODO
-- Runtime version: TODO
+- Package manager: project-default
+- Runtime version: project-required
 
 ## Commands
-- Dev: TODO
-- Build: TODO
-- Test: TODO
-- Lint: TODO
-- Typecheck: TODO
+- Dev: Project-specific dev command
+- Build: Project-specific build command
+- Test: Project-specific test command
+- Lint: Project-specific lint command
+- Typecheck: Project-specific typecheck command
 
 ## Ports
-- TODO
+- Port configuration not yet recorded
 
 ## Environment Variables (names only — no values)
-- TODO
+- None recorded yet
 
 ## Services
-- TODO
+- No services configured yet
 
 ## Deployment
-- TODO
+- No deployment targets configured yet
 
 ## Secrets Policy
 - Secret values are NEVER written to this file.
 - Use env var names only.
-
-
-
-
-
-

@@ -2,15 +2,26 @@
 
 Last updated: 2026-06-01
 
+## Constraints
+
 ## Current Goal
 
-- Sen bu projeyi inceleyen kıdemli bir yazılım mimarı ve teknik denetim ajanısın
-- Project type: frontend
+- Primary: Handoff to return_to_caller
 
 ## Current State
-- Memory files bootstrapped and hydrated
 
-## Constraints
+- Active tasks: 1
+- Recently completed: Post-change git status, Inspect code architecture, Handoff to return_to_parent_for_routing, Handoff to return_to_caller, Verify contract completeness
+
+## Active Constraints
+
+- Using GPT: Adopt GPT as part of the project technology stack
+- Using npm: Adopt npm as part of the project technology stack
+- Using bun: Adopt bun as part of the project technology stack
+- Using pnpm: Adopt pnpm as part of the project technology stack
+- Using yarn: Adopt yarn as part of the project technology stack
+_... and 14 more active decisions (see decisions.md)_
+
 
 - Do not modify files
 - Do not speculate
@@ -18,9 +29,3 @@ Last updated: 2026-06-01
 ## Known Risks
 
 - Risk veya dikkat edilmesi gereken nokta
-
-
-
-
-
-
